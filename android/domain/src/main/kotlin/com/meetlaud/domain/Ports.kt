@@ -68,6 +68,13 @@ interface AudioAssembler {
      * 0 to 1, from any thread.
      */
     suspend fun assemble(segments: File, into: File, progress: (Double) -> Unit = {}): TimeInterval
+
+    /**
+     * Starts encoding while the meeting is still being recorded, one closed segment at a time, so that `assemble`
+     * after Stop has only the last minute left (D-087). The segments stay the source of truth: if this work is lost
+     * or fails, `assemble` encodes everything from them.
+     */
+    suspend fun encodeAhead(segments: File, into: File) {}
 }
 
 interface RecordingStore {

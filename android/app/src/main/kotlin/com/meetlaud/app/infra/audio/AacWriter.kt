@@ -77,6 +77,9 @@ class AacWriter(output: File, private val sampleRate: Int, bitRate: Int = 64000,
     }
 
     fun write(samples: ShortArray, count: Int = samples.size) {
+        // The limit is on waiting for the codec, not on the time between calls: while recording, a minute passes
+        // between segments.
+        watchdog.progressed()
         var offset = 0
         while (offset < count) {
             val index = codec.dequeueInputBuffer(WAIT_MICROS)
@@ -105,6 +108,7 @@ class AacWriter(output: File, private val sampleRate: Int, bitRate: Int = 64000,
     fun finish() {
         if (finished) return
         finished = true
+        watchdog.progressed()
         while (true) {
             val index = codec.dequeueInputBuffer(WAIT_MICROS)
             if (index >= 0) {

@@ -3,6 +3,7 @@ package com.meetlaud.app.infra.capture
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,11 +55,47 @@ class AacAssemblerOnDevice {
         assertEquals(1.0, fractions.last(), 0.0001)
     }
 
+    /**
+     * Encodes while recording (D-087): the closed minutes are encoded ahead, so Stop only has the last one left. Logs
+     * how long Stop takes, to compare with the test above.
+     */
+    @Test
+    fun stopIsQuickWhenClosedSegmentsWereEncodedAhead() = runBlocking {
+        val minutes = InstrumentationRegistry.getArguments().getString("minutes")?.toIntOrNull() ?: 10
+        val segments = File(folder, "audio").apply { mkdirs() }
+        // Every minute but the last is closed, and the last one is still being written.
+        writeSegments(segments, minutes - 1)
+        val assembler = AacAssembler(intervalMillis = 200)
+        val output = File(folder, "recording.m4a")
+        assembler.encodeAhead(segments, output)
+        val encoding = File(segments, SegmentEncoder.FILE_NAME)
+        var stable = 0
+        var size = -1L
+        while (stable < 10) {
+            delay(300)
+            stable = if (encoding.length() == size && size > 0) stable + 1 else 0
+            size = encoding.length()
+        }
+        writeSegments(segments, 1, first = minutes)
+        val fractions = mutableListOf<Double>()
+
+        val started = System.nanoTime()
+        val duration = assembler.assemble(segments, output) { synchronized(fractions) { fractions += it } }
+        val seconds = (System.nanoTime() - started) / 1e9
+
+        Log.i(TAG, "Stop after $minutes min, encoded ahead: %.1f s".format(seconds))
+        assertEquals(minutes * 60.0, duration, 0.5)
+        assertTrue("most of it was done ahead", fractions.first() > 0.8)
+        assertEquals(1.0, fractions.last(), 0.0001)
+        assertTrue("the work file is gone", !encoding.exists())
+        assertTrue("the segments are kept", File(segments, PcmSegmentWriter.name(1)).exists())
+    }
+
     /** One-minute segments, as capture writes them: a quiet tone with some movement, so the encoder has work to do. */
-    private fun writeSegments(directory: File, minutes: Int) {
+    private fun writeSegments(directory: File, minutes: Int, first: Int = 1) {
         val frames = SegmentFormat.SAMPLE_RATE * 60
         val bytes = ByteBuffer.allocate(frames * SegmentFormat.BYTES_PER_FRAME).order(ByteOrder.LITTLE_ENDIAN)
-        for (minute in 1..minutes) {
+        for (minute in first until first + minutes) {
             bytes.clear()
             for (index in 0 until frames) {
                 val time = index.toDouble() / SegmentFormat.SAMPLE_RATE

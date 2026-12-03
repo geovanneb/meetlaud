@@ -1,6 +1,7 @@
 @testable import AudioCapture
 @preconcurrency import AVFAudio
 import Foundation
+import Synchronization
 import Testing
 
 struct SegmentTests {
@@ -81,5 +82,55 @@ struct SegmentTests {
             try await AACAssembler().assemble(segments: directory, into: output)
         }
         #expect(!FileManager.default.fileExists(atPath: output.path))
+    }
+
+    /// While recording, closed segments are encoded ahead, so Stop starts with most of the work done (D-087).
+    @Test func `closed segments are encoded while recording`() async throws {
+        let writer = PCMSegmentWriter(directory: directory, segmentDuration: 1)
+        try write(seconds: 3.5, to: writer)
+        let assembler = AACAssembler(interval: .milliseconds(50))
+        let output = directory.appending(path: "final.m4a")
+        await assembler.encodeAhead(segments: directory, into: output)
+        let encoding = directory.appending(path: SegmentEncoder.fileName)
+        for _ in 0 ..< 100 where !FileManager.default.fileExists(atPath: encoding.path) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        try write(seconds: 1, to: writer)
+        try writer.close()
+
+        let fractions = Fractions()
+        let duration = try await assembler.assemble(segments: directory, into: output) { fractions.add($0) }
+
+        #expect(abs(duration - 4.5) < 0.001)
+        #expect((fractions.all.first ?? 0) > 0.6)
+        #expect(fractions.all.last == 1)
+        let file = try AVAudioFile(forReading: output)
+        #expect(abs(Double(file.length) / file.processingFormat.sampleRate - 4.5) < 0.2)
+        #expect(!FileManager.default.fileExists(atPath: encoding.path))
+        #expect(try parts().contains("part-000001.pcm"))
+    }
+
+    /// After a crash, the half-written file from before is replaced, and everything is encoded again.
+    @Test func `a file left by a crash is replaced`() async throws {
+        let writer = PCMSegmentWriter(directory: directory, segmentDuration: 1)
+        try write(seconds: 2, to: writer)
+        try writer.close()
+        try Data(repeating: 7, count: 500).write(to: directory.appending(path: SegmentEncoder.fileName))
+
+        let output = directory.appending(path: "final.m4a")
+        let duration = try await AACAssembler().assemble(segments: directory, into: output)
+        #expect(abs(duration - 2) < 0.001)
+    }
+}
+
+private final class Fractions: Sendable {
+    private let values = Mutex<[Double]>([])
+    var all: [Double] {
+        values.withLock { $0 }
+    }
+
+    func add(_ value: Double) {
+        values.withLock { $0.append(value) }
     }
 }

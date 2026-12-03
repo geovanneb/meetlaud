@@ -263,6 +263,8 @@ public final class FakeAssembler: AudioAssembler, @unchecked Sendable {
     public var whileSaving: (@Sendable () async -> Void)?
     /// The wait before each step, for a save slow enough to see.
     public var stepDelay: Duration = .zero
+    /// The folders it was asked to encode ahead, while recording.
+    public private(set) var encodingAhead: [URL] = []
 
     public init(duration: TimeInterval = 12) {
         self.duration = duration
@@ -284,6 +286,10 @@ public final class FakeAssembler: AudioAssembler, @unchecked Sendable {
             throw error
         }
         return duration
+    }
+
+    public func encodeAhead(segments directory: URL, into _: URL) async {
+        encodingAhead.append(directory)
     }
 }
 

@@ -101,6 +101,9 @@ public actor RecordingCoordinator {
             throw error
         }
 
+        if let segments = try? files.segmentsDirectory(for: recording.id) {
+            await assembler.encodeAhead(segments: segments, into: files.audioFile(for: recording.id))
+        }
         current = recording
         lastStorageCheck = 0
         lastActivityUpdate = 0

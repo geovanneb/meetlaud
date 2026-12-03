@@ -24,9 +24,16 @@ public protocol AudioAssembler: Sendable {
         into file: URL,
         progress: @escaping @Sendable (Double) -> Void,
     ) async throws -> TimeInterval
+
+    /// Starts encoding while the meeting is still being recorded, one closed segment at a time, so that `assemble`
+    /// after Stop has only the last minute left (D-087). The segments stay the source of truth: if this work is lost
+    /// or fails, `assemble` encodes everything from them.
+    func encodeAhead(segments directory: URL, into file: URL) async
 }
 
 public extension AudioAssembler {
+    func encodeAhead(segments _: URL, into _: URL) async {}
+
     /// For callers with nothing to show while it runs.
     func assemble(segments directory: URL, into file: URL) async throws -> TimeInterval {
         try await assemble(segments: directory, into: file, progress: { _ in })

@@ -1,6 +1,6 @@
 # SP-9. Slow devices and long jobs
 
-**Status:** Phase 1 built and tested on both platforms (December 2026). Phases 2 to 5 proposed.
+**Status:** Phases 1 and 2 built and tested on both platforms (December 2026). Phases 3 to 5 proposed.
 **Question:** on a slow phone, does every long job keep going, show that it is going, and come back after the system ends the app?
 
 ## Why this matters
@@ -183,18 +183,23 @@ screen locked right away on an iPhone.
 
 ### Phase 2. Make Stop almost instant
 
-Saving still means encoding the whole meeting after Stop. The fix is to encode while recording.
+Saving still means encoding the whole meeting after Stop. The fix is to encode while recording (D-087).
 
-1. Each 1-minute segment is immutable once closed. A single encoder fed with closed segments, one segment behind
-   capture, writes AAC frames to a stream file (ADTS on Android, the same frames on iOS).
-2. Stop encodes only the last minute, then puts the stream into the M4A container, which copies frames and encodes
-   nothing: seconds, even for 4 hours.
-3. The raw segments stay the source of truth until the M4A is saved (D-028 does not change). Recovery keeps working
-   from them, so a crash never depends on the stream file.
+1. Each 1-minute segment is immutable once closed. While recording, the assembler looks at the folder every 10
+   seconds and feeds each closed segment, every one but the newest, to one encoder that stays open for the whole
+   meeting, writing `encoding.m4a` next to the segments.
+2. Stop encodes only the last minute and closes the file: seconds, even for 4 hours.
+3. The raw segments stay the source of truth until the M4A is saved (D-028 does not change). If the app ends, the
+   half-written file is replaced and recovery encodes everything from the segments, as before. If encoding ahead
+   fails, Stop does the same.
 
-Cost: a little CPU during recording (AAC at 64 kbps mono is cheap), and the complexity of a second writer. Needs a
-measurement on a slow phone before deciding: battery and heat over 3 hours, compared with today. Proposed as a
-decision that extends D-028.
+**Built:** `AudioAssembler.encodeAhead`, called by `RecordingCoordinator.start` on both platforms, with
+`SegmentEncoder` (one encoding, used by both paths) and `AheadEncoder` in each app's capture adapter. The plan first
+proposed a stream file put into M4A at Stop. Keeping the M4A file open is simpler, needs no second container step,
+and gives the same result, since the file is not needed until it is finished.
+
+Cost: one minute of audio takes 2 to 4 seconds to encode on the Redmi Note 11, a few percent of one core while
+recording.
 
 ### Phase 3. Long work continues, and says so
 

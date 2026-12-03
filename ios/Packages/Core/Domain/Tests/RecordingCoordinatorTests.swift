@@ -48,6 +48,12 @@ struct RecordingCoordinatorTests {
         #expect(await harness.activity.log == ["begin Sync"])
     }
 
+    @Test func `encoding starts with the recording, so Stop has little left`() async throws {
+        let harness = Harness()
+        let id = try await harness.coordinator.start(title: "Sync")
+        #expect(try harness.assembler.encodingAhead == [harness.files.segmentsDirectory(for: id)])
+    }
+
     @Test func `a failed start leaves nothing behind`() async throws {
         let harness = Harness()
         harness.engine.startError = Boom()

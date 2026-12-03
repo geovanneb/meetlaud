@@ -63,6 +63,11 @@ class RecordingSavingTest {
         var error: Exception? = null
         var steps: List<Double> = emptyList()
         var whileSaving: (suspend () -> Unit)? = null
+        val encodingAhead = mutableListOf<File>()
+
+        override suspend fun encodeAhead(segments: File, into: File) {
+            encodingAhead += segments
+        }
 
         override suspend fun assemble(segments: File, into: File, progress: (Double) -> Unit): TimeInterval {
             steps.forEach(progress)
@@ -99,6 +104,13 @@ class RecordingSavingTest {
             if (condition()) return
             delay(2)
         }
+    }
+
+    @Test
+    fun encodingStartsWithTheRecordingSoStopHasLittleLeft() = runBlocking {
+        val harness = Harness()
+        val id = harness.coordinator.start("Sync")
+        assertEquals(listOf(harness.files.segmentsDirectory(id)), harness.assembler.encodingAhead)
     }
 
     @Test

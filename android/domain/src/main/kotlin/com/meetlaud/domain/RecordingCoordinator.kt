@@ -87,6 +87,9 @@ class RecordingCoordinator(
             throw error
         }
 
+        runCatching { files.segmentsDirectory(recording.id) }.getOrNull()?.let {
+            assembler.encodeAhead(it, files.audioFile(recording.id))
+        }
         current = recording
         lastStorageCheck = 0.0
         lastActivityUpdate = 0.0
