@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -62,8 +63,11 @@ interface AudioCaptureEngine {
 
 /** Turns raw segments into the final audio file. */
 interface AudioAssembler {
-    /** Returns the duration of the file written. Must not delete the segments. */
-    suspend fun assemble(segments: File, into: File): TimeInterval
+    /**
+     * Returns the duration of the file written. Must not delete the segments. `progress` gets the fraction done, from
+     * 0 to 1, from any thread.
+     */
+    suspend fun assemble(segments: File, into: File, progress: (Double) -> Unit = {}): TimeInterval
 }
 
 interface RecordingStore {
@@ -317,6 +321,25 @@ data class RecordingSnapshot(
     /** The system ended the interruption but would not let capture resume on its own. */
     val needsManualResume: Boolean = false,
 )
+
+/**
+ * A recording whose audio is not saved yet: being encoded after Stop or after a crash, or waiting for another try.
+ * On a slow phone, saving a long meeting takes minutes, and it must never look stuck.
+ */
+data class SaveProgress(
+    /** From 0 to 1. */
+    val fraction: Double = 0.0,
+    val startedAt: Instant,
+    /** The last try failed. The segments are kept, and the next try starts over. */
+    val hasFailed: Boolean = false,
+) {
+    /** Time left, from the speed of this try so far. The same rule as `JobProgress`: nothing until it can be measured. */
+    fun estimatedRemaining(now: Instant): TimeInterval? {
+        val elapsed = Duration.between(startedAt, now).toMillis() / 1000.0
+        if (hasFailed || fraction < 0.05 || elapsed < 5 || fraction >= 1) return null
+        return elapsed / fraction * (1 - fraction)
+    }
+}
 
 data class AudioInput(val id: String, val name: String)
 

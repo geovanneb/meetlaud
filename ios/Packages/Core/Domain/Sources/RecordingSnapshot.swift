@@ -28,6 +28,29 @@ public struct RecordingSnapshot: Hashable, Sendable {
     public init() {}
 }
 
+/// A recording whose audio is not saved yet: being encoded after Stop or after a crash, or waiting for another try.
+/// On a slow phone, saving a long meeting takes minutes, and it must never look stuck.
+public struct SaveProgress: Hashable, Sendable {
+    /// From 0 to 1.
+    public var fraction: Double
+    public var startedAt: Date
+    /// The last try failed. The segments are kept, and the next try starts over.
+    public var hasFailed: Bool
+
+    public init(fraction: Double = 0, startedAt: Date, hasFailed: Bool = false) {
+        self.fraction = fraction
+        self.startedAt = startedAt
+        self.hasFailed = hasFailed
+    }
+
+    /// Time left, from the speed of this try so far. The same rule as `JobProgress`: nothing until it can be measured.
+    public func estimatedRemaining(at now: Date) -> TimeInterval? {
+        let elapsed = now.timeIntervalSince(startedAt)
+        guard !hasFailed, fraction >= 0.05, elapsed >= 5, fraction < 1 else { return nil }
+        return elapsed / fraction * (1 - fraction)
+    }
+}
+
 public struct AudioInput: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String

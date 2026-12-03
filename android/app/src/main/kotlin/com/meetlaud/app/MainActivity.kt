@@ -1,5 +1,6 @@
 package com.meetlaud.app
 
+import com.meetlaud.app.feature.shared.LocalRecordingSaves
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -72,7 +73,11 @@ class MainActivity : ComponentActivity() {
         val composition = Composition(container)
         if (savedInstanceState == null) handle(intent)
         setContent {
-            CompositionLocalProvider(LocalRouter provides container.router, LocalPreferences provides container.preferences) {
+            CompositionLocalProvider(
+                LocalRouter provides container.router,
+                LocalPreferences provides container.preferences,
+                LocalRecordingSaves provides container.recorder.saves,
+            ) {
                 val theme = rememberPreference(ThemePreferences.KEY, AppTheme.SYSTEM.raw)
                 MeetlaudTheme(AppTheme.from(theme.value)) {
                     AppShell(

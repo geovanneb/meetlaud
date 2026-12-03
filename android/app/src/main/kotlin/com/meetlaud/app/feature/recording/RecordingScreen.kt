@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -44,6 +45,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.meetlaud.app.designsystem.AlertButton
 import com.meetlaud.app.designsystem.Ds
+import com.meetlaud.app.feature.shared.SavingCard
+import com.meetlaud.app.designsystem.Motion
 import com.meetlaud.app.designsystem.DsType
 import com.meetlaud.app.designsystem.GlassCircleButton
 import com.meetlaud.app.designsystem.IosAlert
@@ -101,6 +104,9 @@ fun RecordingScreen(controller: RecordingController) {
         Spacer(Modifier.height(Spacing.large))
         WaveformView(controller.levels, snapshot.status == CaptureStatus.Recording, Modifier.fillMaxWidth().height(96.dp).padding(horizontal = Spacing.medium))
         Spacer(Modifier.height(Spacing.large))
+        AnimatedVisibility(snapshot.status == CaptureStatus.Finishing, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.standard())) {
+            SavingCard(snapshot.recordingID?.let { controller.saves[it] }, Modifier.padding(horizontal = Spacing.medium))
+        }
         if (snapshot.status == CaptureStatus.Paused(PauseReason.INTERRUPTION)) Notice(L10n.Recorder.interruptedMessage, "phone.down")
         if (snapshot.isStorageLow) Notice(L10n.Recorder.storageLow, "externaldrive.badge.exclamationmark")
         LazyColumn(Modifier.fillMaxWidth().heightIn(min = 60.dp, max = 180.dp)) {

@@ -90,6 +90,7 @@ final class AppContainer {
             files: services.files,
             assembler: services.assembler,
             activity: services.activity,
+            lease: services.saveLease,
         )
         recorder = RecordingController(coordinator: coordinator, permission: services.permission, router: router)
         home = HomeModel(store: services.store, calendar: services.calendar, choices: services.calendarChoices)
@@ -251,6 +252,8 @@ final class AppContainer {
         let transcriptions = transcriptions
         Task {
             if isActive {
+                // A save that failed, or that iOS stopped, gets another try each time the person comes back.
+                self.recorder.recover()
                 await transcriptions.retryHeld()
                 await queue.resume()
                 await indexer.run()

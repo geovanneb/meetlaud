@@ -1,6 +1,7 @@
 import AppRouting
 import DesignSystem
 import Domain
+import FeatureShared
 import Localization
 import SwiftUI
 import UIKit
@@ -50,6 +51,7 @@ public struct RecordingScreen: View {
                 .motion(Motion.standard, value: snapshot.status == .idle)
             }
             .motion(Motion.standard, value: snapshot.isStorageLow)
+            .motion(Motion.standard, value: snapshot.status == .finishing)
             .motion(Motion.standard, value: snapshot.status == .paused(.interruption))
             .sensoryFeedback(.impact(weight: .light), trigger: snapshot.status.isActive)
             .sensoryFeedback(.impact(weight: .light), trigger: snapshot.markers.count)
@@ -118,6 +120,11 @@ public struct RecordingScreen: View {
     }
 
     @ViewBuilder private var notices: some View {
+        if snapshot.status == .finishing {
+            SavingCard(progress: snapshot.recordingID.flatMap { controller.saves[$0] })
+                .padding(.horizontal, Spacing.medium)
+                .riseTransition()
+        }
         if snapshot.status == .paused(.interruption) {
             Notice(text: L10n.Recorder.interruptedMessage, symbol: "phone.down")
         }

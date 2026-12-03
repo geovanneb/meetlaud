@@ -14,7 +14,8 @@ class AssemblyException : Exception("noAudio")
 
 /**
  * Encodes raw segments into the final M4A: AAC at 64 kbps mono, about 29 MB an hour, the same file iOS makes. Never
- * deletes the segments: the caller does, once the file is saved. The counterpart of AACAssembler.swift.
+ * deletes the segments: the caller does, once the file is saved. Reports progress by bytes read, since the size of
+ * every segment is known before encoding starts. The counterpart of AACAssembler.swift.
  */
 class AacAssembler : AudioAssembler {
     companion object {
@@ -22,8 +23,10 @@ class AacAssembler : AudioAssembler {
         private const val CHUNK_FRAMES = 24000
     }
 
-    override suspend fun assemble(segments: File, into: File): Double = withContext(Dispatchers.Default) {
+    override suspend fun assemble(segments: File, into: File, progress: (Double) -> Unit): Double = withContext(Dispatchers.Default) {
         val parts = segments.listFiles { file -> file.extension == SegmentFormat.FILE_EXTENSION }?.sortedBy { it.name } ?: emptyList()
+        val total = parts.sumOf { it.length() }
+        var done = 0L
         // A temporary name means that the final path only ever holds a complete file.
         val temporary = File(into.parentFile, "${UUID.randomUUID()}.m4a")
         try {
@@ -40,6 +43,8 @@ class AacAssembler : AudioAssembler {
                             if (count <= 0) break
                             ByteBuffer.wrap(bytes, 0, count * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples, 0, count)
                             writer.write(samples, count)
+                            done += read
+                            if (total > 0) progress(minOf(done.toDouble() / total, 1.0))
                         }
                     }
                 }

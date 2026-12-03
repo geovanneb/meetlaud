@@ -12,6 +12,8 @@ public final class RecordingController {
     public private(set) var levels: [Float] = []
     public private(set) var inputs: [AudioInput] = []
     public private(set) var recoveredCount = 0
+    /// Recordings whose audio is not saved yet, for the lists and the recording screen.
+    public private(set) var saves: [RecordingID: SaveProgress] = [:]
     public var showsConsent = false
     public var showsPermissionDenied = false
     public var showsStartFailure = false
@@ -21,6 +23,7 @@ public final class RecordingController {
     @ObservationIgnored private let router: AppRouter
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var savesTask: Task<Void, Never>?
     @ObservationIgnored private var pendingTitle: String?
     @ObservationIgnored private var pendingAttendees: [String] = []
 
@@ -47,10 +50,16 @@ public final class RecordingController {
                 self?.apply(snapshot)
             }
         }
+        savesTask = Task { [weak self] in
+            for await saves in coordinator.saves {
+                self?.saves = saves
+            }
+        }
     }
 
     deinit {
         task?.cancel()
+        savesTask?.cancel()
     }
 
     private func apply(_ next: RecordingSnapshot) {
@@ -158,10 +167,14 @@ public final class RecordingController {
 
     // MARK: - Recovery
 
+    /// Saves what a crash or a failed save left. Called at launch and each time the app comes back, so a failed save
+    /// is tried again without the person having to do anything.
     public func recover() {
         Task {
             let recovered = await (try? coordinator.recoverInterrupted()) ?? []
-            recoveredCount = recovered.count
+            if !recovered.isEmpty {
+                recoveredCount = recovered.count
+            }
         }
     }
 

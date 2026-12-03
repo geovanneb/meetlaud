@@ -4,6 +4,7 @@ import Domain
 import FeatureLibrary
 import FeatureModels
 import FeatureRecording
+import FeatureShared
 import ModelDelivery
 import SwiftUI
 import SystemBridges
@@ -45,6 +46,7 @@ struct MeetlaudApp: App {
                 accessory: { RecordingPill(controller: container.recorder) },
                 recorder: { RecordingScreen(controller: container.recorder) },
             )
+            .environment(\.recordingSaves, container.recorder.saves)
             .modifier(RecorderPrompts(controller: container.recorder))
             .modifier(ImportPrompts(library: container.library))
             .sheet(isPresented: Bindable(container.models).showsSetup) {

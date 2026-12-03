@@ -17,8 +17,20 @@ public protocol AudioCaptureEngine: Sendable {
 
 /// Turns raw segments into the final audio file.
 public protocol AudioAssembler: Sendable {
-    /// Returns the duration of the file written. Must not delete the segments.
-    func assemble(segments directory: URL, into file: URL) async throws -> TimeInterval
+    /// Returns the duration of the file written. Must not delete the segments. `progress` gets the fraction done, from
+    /// 0 to 1, from any thread.
+    func assemble(
+        segments directory: URL,
+        into file: URL,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws -> TimeInterval
+}
+
+public extension AudioAssembler {
+    /// For callers with nothing to show while it runs.
+    func assemble(segments directory: URL, into file: URL) async throws -> TimeInterval {
+        try await assemble(segments: directory, into: file, progress: { _ in })
+    }
 }
 
 public protocol RecordingStore: Sendable {

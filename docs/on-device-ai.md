@@ -217,6 +217,7 @@ Each spike produces a report in `docs/research/` and updates this document.
 | SP-6 | Do all package and model licenses allow distribution? | Complete table, with attribution text ready |
 | SP-7 | Does App Review accept the audio background mode and downloaded models? | TestFlight evidence and a question to Apple |
 | SP-8 | Do a short test and a device probe predict a real 1-hour job? | Quick and sustained tests compared with full jobs, estimates within ±30% |
+| SP-9 | On a slow phone, does every long job keep going, show progress, and come back after the app is ended? | A 3-hour meeting on an entry-level phone: saved, transcribed, and summarized with no step that looks stuck |
 
 ## Lessons from Get Things Done's transcription
 

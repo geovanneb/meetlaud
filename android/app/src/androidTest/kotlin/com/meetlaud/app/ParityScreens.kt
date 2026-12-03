@@ -32,7 +32,11 @@ class ParityScreens {
 
     @Before
     fun launch() {
-        val intent = Intent(instrumentation.targetContext, MainActivity::class.java).putExtra("showcase", true)
+        val context = instrumentation.targetContext
+        // What iOS passes as launch arguments: consent seen, and the microphone allowed.
+        context.getSharedPreferences("meetlaud-showcase", android.content.Context.MODE_PRIVATE).edit().putBoolean("recorder.hasSeenConsent", true).commit()
+        instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.RECORD_AUDIO)
+        val intent = Intent(context, MainActivity::class.java).putExtra("showcase", true).putExtra("slowSave", true)
         scenario = ActivityScenario.launch(intent)
     }
 
@@ -63,5 +67,15 @@ class ParityScreens {
         tap("drawer.item.home")
         tap("home.add")
         shoot("home-add-menu")
+    }
+
+    /** Saving after Stop, slow on purpose, as a long meeting is on a slow phone. */
+    @Test
+    fun testRecorderSaving() {
+        tap("home.record")
+        tap("recorder.stop")
+        compose.waitUntilAtLeastOneExists(hasTestTag("recorder.saving"), 5000)
+        Thread.sleep(2000)
+        shoot("recorder-saving")
     }
 }

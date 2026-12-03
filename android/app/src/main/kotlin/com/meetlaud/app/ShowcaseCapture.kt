@@ -1,8 +1,10 @@
 package com.meetlaud.app
 
+import com.meetlaud.domain.AudioAssembler
 import com.meetlaud.domain.AudioCaptureEngine
 import com.meetlaud.domain.AudioInput
 import com.meetlaud.domain.CaptureEvent
+import com.meetlaud.domain.TimeInterval
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,4 +57,20 @@ class ShowcaseCaptureEngine : AudioCaptureEngine {
     override suspend fun availableInputs(): List<AudioInput> = emptyList()
 
     override suspend fun selectInput(input: AudioInput) = Unit
+}
+
+/**
+ * Saves nothing, since the showcase records nothing, and reports progress the way a real save does. With `slow`, it
+ * takes a few seconds, so the saving card can be seen and tested, as iOS does with `--slow-save`.
+ */
+class ShowcaseAssembler(private val slow: Boolean) : AudioAssembler {
+    override suspend fun assemble(segments: File, into: File, progress: (Double) -> Unit): TimeInterval {
+        if (slow) {
+            for (step in 1..10) {
+                delay(600)
+                progress(step / 10.0)
+            }
+        }
+        return 12.0
+    }
 }

@@ -151,17 +151,19 @@ object ForegroundWork {
     }
 }
 
-/** The transcription's hold on the service, as BackgroundTaskLease does on iOS. */
-class WorkServiceLease : BackgroundWorkLease {
-    private companion object { const val KEY = "transcription" }
+/**
+ * A piece of long work's hold on the service, as the continued processing lease does on iOS: a transcription, or a
+ * recording's audio being saved. Each has its own key, so one ending never stops the other's service.
+ */
+class WorkServiceLease(private val key: String = "transcription", private val label: (String) -> String = { it }) : BackgroundWorkLease {
     private var title = ""
 
     override suspend fun begin(title: String) {
-        this.title = title
-        ForegroundWork.hold(KEY, title)
+        this.title = label(title)
+        ForegroundWork.hold(key, this.title)
     }
 
-    override suspend fun update(progress: Double) = ForegroundWork.hold(KEY, title, progress)
+    override suspend fun update(progress: Double) = ForegroundWork.hold(key, title, progress)
 
-    override suspend fun end() = ForegroundWork.release(KEY)
+    override suspend fun end() = ForegroundWork.release(key)
 }

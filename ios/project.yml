@@ -128,6 +128,7 @@ targets:
           - processing
         BGTaskSchedulerPermittedIdentifiers:
           - $(APP_BUNDLE_IDENTIFIER).transcribe.*
+          - $(APP_BUNDLE_IDENTIFIER).save.*
   MeetlaudWidgets:
     type: app-extension
     platform: iOS

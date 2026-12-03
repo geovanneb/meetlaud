@@ -78,7 +78,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import java.io.File
 
 /** The composition root: builds the object graph once, at launch, as AppContainer.swift. */
-class AppContainer(context: Context, showcase: Boolean) {
+class AppContainer(context: Context, showcase: Boolean, slowSave: Boolean = false) {
     init { ForegroundWork.install(context) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val router = AppRouter()
@@ -166,7 +166,12 @@ class AppContainer(context: Context, showcase: Boolean) {
     val home = HomeModel(store, calendar, calendarChoices, scope)
     val libraryService = LibraryService(store, files, MediaAudioProcessor())
     val library = LibraryController(libraryService, store, preferences, context, scope)
-    val recordingCoordinator = RecordingCoordinator(if (showcase) ShowcaseCaptureEngine() else LiveCaptureEngine(context), store, files, AacAssembler(), RecordingNotificationPresenter(context))
+    val recordingCoordinator = RecordingCoordinator(
+        if (showcase) ShowcaseCaptureEngine() else LiveCaptureEngine(context), store, files,
+        if (showcase) ShowcaseAssembler(slow = slowSave) else AacAssembler(), RecordingNotificationPresenter(context),
+        // Saving a long meeting on a slow phone takes minutes, and the microphone no longer keeps the app running.
+        WorkServiceLease("saving") { "${L10n.Recorder.statusFinishing} · $it" },
+    )
     val recorder = RecordingController(recordingCoordinator, LiveMicrophonePermission(permissions), router, preferences, scope)
     val calendarProvider = SystemCalendarProvider(context, permissions)
     val people = com.meetlaud.app.feature.people.PeopleModel(store, speakerService, store)
@@ -246,6 +251,8 @@ class AppContainer(context: Context, showcase: Boolean) {
         isForeground = active
         scope.launch {
             if (active) {
+                // A save that failed, or that Android stopped, gets another try each time the person comes back.
+                recorder.recover()
                 transcriptions.retryHeld()
                 summaryQueue.resume()
                 knowledgeIndexer.run()

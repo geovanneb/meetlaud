@@ -15,13 +15,14 @@ private struct Harness {
     let files = FakeRecordingFiles()
     let assembler = FakeAssembler()
     let activity = FakeActivityPresenter()
+    let lease = FakeLease()
     let clock = TestClock()
     let coordinator: RecordingCoordinator
 
     init() {
         let clock = clock
         coordinator = RecordingCoordinator(
-            engine: engine, store: store, files: files, assembler: assembler, activity: activity,
+            engine: engine, store: store, files: files, assembler: assembler, activity: activity, lease: lease,
             now: { clock.date },
         )
     }
@@ -233,5 +234,90 @@ struct RecordingCoordinatorTests {
         #expect(recovered.isEmpty)
         #expect(harness.files.hasSegments(for: lost.id))
         #expect(await harness.store.recording(lost.id)?.status == .capturing)
+        #expect(await harness.coordinator.currentSaves[lost.id]?.hasFailed == true)
+        #expect(await harness.lease.log == ["begin Lost", "end"])
+    }
+
+    // MARK: - Saving
+
+    @Test func `saving shows its progress, and keeps the app running until the file is saved`() async throws {
+        let harness = Harness()
+        let id = try await harness.coordinator.start(title: "Sync")
+        harness.assembler.steps = [0.25, 0.5]
+        let coordinator = harness.coordinator
+        harness.assembler.whileSaving = {
+            // Progress arrives from the encoder's thread, so it is in once the coordinator has handled it.
+            for _ in 0 ..< 500 where await coordinator.currentSaves[id]?.fraction != 0.5 {
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+        }
+
+        try await harness.coordinator.stop()
+
+        #expect(await harness.coordinator.currentSaves.isEmpty)
+        #expect(await harness.lease.log == ["begin Sync", "end"])
+    }
+
+    @Test func `while saving, the recording is listed as saving with its fraction`() async throws {
+        let harness = Harness()
+        let id = try await harness.coordinator.start(title: "Sync")
+        harness.assembler.steps = [0.4]
+        let coordinator = harness.coordinator
+        let seen = Seen()
+        harness.assembler.whileSaving = {
+            for _ in 0 ..< 500 where await coordinator.currentSaves[id]?.fraction != 0.4 {
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+            await seen.set(coordinator.currentSaves[id])
+        }
+
+        try await harness.coordinator.stop()
+
+        let progress = try #require(await seen.value)
+        #expect(progress.fraction == 0.4)
+        #expect(!progress.hasFailed)
+    }
+
+    @Test func `a failed save is listed as not saved yet, and the lease ends`() async throws {
+        let harness = Harness()
+        let id = try await harness.coordinator.start(title: "Sync")
+        harness.assembler.error = Boom()
+        await #expect(throws: Boom.self) { try await harness.coordinator.stop() }
+        #expect(await harness.coordinator.currentSaves[id]?.hasFailed == true)
+        #expect(await harness.lease.log == ["begin Sync", "end"])
+    }
+
+    @Test func `trying again saves what failed before`() async throws {
+        let harness = Harness()
+        let id = try await harness.coordinator.start(title: "Sync")
+        harness.assembler.error = Boom()
+        await #expect(throws: Boom.self) { try await harness.coordinator.stop() }
+
+        harness.assembler.error = nil
+        let recovered = try await harness.coordinator.recoverInterrupted()
+
+        #expect(recovered.map(\.id) == [id])
+        #expect(await harness.store.recording(id)?.status == .ready)
+        #expect(await harness.coordinator.currentSaves.isEmpty)
+    }
+
+    @Test func `time left appears only once it can be measured`() {
+        let start = Date(timeIntervalSince1970: 0)
+        #expect(SaveProgress(fraction: 0.5, startedAt: start)
+            .estimatedRemaining(at: start.addingTimeInterval(4)) == nil)
+        #expect(SaveProgress(fraction: 0.01, startedAt: start)
+            .estimatedRemaining(at: start.addingTimeInterval(60)) == nil)
+        #expect(SaveProgress(fraction: 0.25, startedAt: start)
+            .estimatedRemaining(at: start.addingTimeInterval(60)) == 180)
+        let failed = SaveProgress(fraction: 0.5, startedAt: start, hasFailed: true)
+        #expect(failed.estimatedRemaining(at: start.addingTimeInterval(60)) == nil)
+    }
+}
+
+private actor Seen {
+    var value: SaveProgress?
+
+    func set(_ value: SaveProgress?) {
+        self.value = value
     }
 }

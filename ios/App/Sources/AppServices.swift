@@ -33,6 +33,8 @@ struct Services {
     let assets: any SystemSpeechAssets
     let engines: [ModelRuntime: any TranscriptionEngine]
     let lease: any BackgroundWorkLease
+    /// Keeps the app running while a recording's audio is saved.
+    let saveLease: any BackgroundWorkLease
     let speakers: any SpeakerStore
     let diarizer: any DiarizationEngine
     let language: any LanguageModelEngine
@@ -84,6 +86,7 @@ struct Services {
             assets: AppleSpeechAssets(),
             engines: [.whisperKit: WhisperKitEngine(), .appleSpeech: AppleSpeechEngine()],
             lease: ContinuedProcessingLease(),
+            saveLease: SavingLease(),
             speakers: database,
             diarizer: FluidDiarizationEngine(),
             language: MLXLanguageEngine(),
@@ -203,9 +206,15 @@ struct Services {
         } else if arguments.contains("--seed-library") {
             Task { await seed(store, transcripts: transcripts, speakers: speakers) }
         }
+        // A save slow enough to see its card, as a long meeting on a slow phone is.
+        let assembler = FakeAssembler()
+        if arguments.contains("--slow-save") {
+            assembler.steps = (1 ... 10).map { Double($0) / 10 }
+            assembler.stepDelay = .milliseconds(600)
+        }
         return Services(
             engine: engine,
-            assembler: FakeAssembler(),
+            assembler: assembler,
             permission: FakeMicrophonePermission(),
             activity: FakeActivityPresenter(),
             store: store,
@@ -227,6 +236,7 @@ struct Services {
                 delay: arguments.contains("--slow-transcription") ? .seconds(4) : .zero,
             )],
             lease: FakeLease(),
+            saveLease: FakeLease(),
             speakers: speakers,
             diarizer: FakeDiarizationEngine(),
             language: language,

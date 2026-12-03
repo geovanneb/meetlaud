@@ -16,6 +16,7 @@ import com.meetlaud.domain.Preferences
 import com.meetlaud.domain.RecordingCoordinator
 import com.meetlaud.domain.RecordingID
 import com.meetlaud.domain.RecordingSnapshot
+import com.meetlaud.domain.SaveProgress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -36,6 +37,9 @@ class RecordingController(
         private set
     var recoveredCount by mutableStateOf(0)
         private set
+    /** Recordings whose audio is not saved yet, for the lists and the recording screen. */
+    var saves by mutableStateOf<Map<RecordingID, SaveProgress>>(emptyMap())
+        private set
     var showsConsent by mutableStateOf(false)
     var showsPermissionDenied by mutableStateOf(false)
     var showsStartFailure by mutableStateOf(false)
@@ -55,6 +59,7 @@ class RecordingController(
 
     init {
         scope.launch { coordinator.snapshots.collect { apply(it) } }
+        scope.launch { coordinator.saves.collect { saves = it } }
     }
 
     private fun apply(next: RecordingSnapshot) {
@@ -148,8 +153,15 @@ class RecordingController(
 
     // MARK: - Recovery
 
+    /**
+     * Saves what a crash or a failed save left. Called at launch and each time the app comes back, so a failed save
+     * is tried again without the person having to do anything.
+     */
     fun recover() {
-        scope.launch { recoveredCount = runCatching { coordinator.recoverInterrupted() }.getOrDefault(emptyList()).size }
+        scope.launch {
+            val recovered = runCatching { coordinator.recoverInterrupted() }.getOrDefault(emptyList())
+            if (recovered.isNotEmpty()) recoveredCount = recovered.size
+        }
     }
 
     fun dismissRecoveryNotice() {
