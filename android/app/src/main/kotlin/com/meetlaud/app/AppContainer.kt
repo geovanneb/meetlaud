@@ -127,6 +127,8 @@ class AppContainer(context: Context, showcase: Boolean, slowSave: Boolean = fals
         store = store, transcripts = store, speakers = store, engine = llama, arbiter = arbiter,
         models = ::installedModel,
         profile = { preferences.string(SummaryPreferences.PROFILE_KEY)?.takeIf { it.isNotBlank() } },
+        // A long summary on a slow phone outlasts the screen's timeout, and llama.cpp can go on without it (D-047).
+        lease = WorkServiceLease("summary") { L10n.Summary.statusWriting },
     )
     val summaries = SummaryCenter(summaryQueue, modelManager, store, preferences, scope)
     val skills = SkillLibrary(preferences)
@@ -262,7 +264,7 @@ class AppContainer(context: Context, showcase: Boolean, slowSave: Boolean = fals
                 scheduleReminders()
                 askQueue.stopAndRelease()
                 knowledgeIndexer.suspend()
-                summaryQueue.suspend()
+                summaryQueue.enteredBackground()
             }
         }
     }

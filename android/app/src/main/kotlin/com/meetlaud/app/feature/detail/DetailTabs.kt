@@ -271,6 +271,8 @@ private fun StatusRow(progress: SummaryProgress, onCancel: () -> Unit) {
             else -> {
                 ActivityBar(if (progress.fraction > 0) progress.fraction else null)
                 Text(status, style = DsType.meta, color = Ds.secondaryText.value, modifier = Modifier.testTag("summary.status"))
+                // The model here runs on the CPU and goes on with the screen off, where iOS keeps the screen on (D-047).
+                Text(L10n.Summary.continuesInBackground, style = DsType.note, color = Ds.secondaryText.value)
             }
         }
         SecondaryAction(L10n.Common.cancel, size = ControlSize.REGULAR, onClick = onCancel)

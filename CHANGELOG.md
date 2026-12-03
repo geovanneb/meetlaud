@@ -13,6 +13,10 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 - Stop is almost instant, even after hours: the audio is encoded while the meeting is recorded, one minute at a time, so only the last minute is left to save. The raw audio is still kept until the file is saved, so a crash loses nothing.
 - Android: saving can no longer hang forever when the phone's AAC encoder stops answering. It fails after 30 seconds with no progress, keeps the audio, and tries again later. It now uses Google's software encoder, which behaves the same on every phone.
 
+### Understand
+- Android: a summary goes on with the screen off, with its progress in the notification. A long summary on a slow phone used to stop each time the screen turned off.
+- iOS: the screen stays on while a summary is being written, and the summary says so. The model there needs the app in front.
+
 ## [1.0.0] - 2026-11-18
 
 The first public version. Everything below runs on the device.

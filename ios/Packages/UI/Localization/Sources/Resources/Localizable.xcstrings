@@ -11021,6 +11021,35 @@
         }
       }
     },
+    "summary.continues_in_background" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It goes on with the screen off."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面を消しても続きます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua com a tela apagada."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continúa con la pantalla apagada."
+          }
+        }
+      }
+    },
     "summary.delete" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11220,6 +11249,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo terminar este resumen."
+          }
+        }
+      }
+    },
+    "summary.keeps_screen_on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The screen stays on until the summary is done."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要約が終わるまで画面はオンのままです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tela fica acesa até o resumo terminar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pantalla se mantiene encendida hasta que termine el resumen."
           }
         }
       }

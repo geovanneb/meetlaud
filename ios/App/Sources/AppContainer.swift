@@ -264,7 +264,7 @@ final class AppContainer {
                 await self.scheduleReminders()
                 await askQueue.stopAndRelease()
                 await indexer.suspend()
-                await queue.suspend()
+                await queue.enteredBackground()
             }
         }
     }

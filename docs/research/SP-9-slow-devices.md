@@ -1,6 +1,6 @@
 # SP-9. Slow devices and long jobs
 
-**Status:** Phases 1 and 2 built and tested on both platforms (December 2026). Phases 3 to 5 proposed.
+**Status:** Phases 1 and 2, and Phase 3 items 1 and 2, built and tested on both platforms (December 2026). The rest proposed.
 **Question:** on a slow phone, does every long job keep going, show that it is going, and come back after the system ends the app?
 
 ## Why this matters
@@ -204,12 +204,18 @@ recording.
 ### Phase 3. Long work continues, and says so
 
 1. **Summaries continue in the background on Android.** The language engine declares whether it can run in the
-   background (`LLMCapabilities`, as `architecture.md` already plans). llama.cpp on the CPU can, so on Android a
+   background (the `LLMCapabilities` idea in `architecture.md`, built as one property). llama.cpp on the CPU can, so on Android a
    summary holds `WorkService` and goes on with the screen off. MLX cannot, so iOS keeps D-047. This is the same
    feature with a capability that differs, not a different feature. Needs a change to D-047.
 2. **On iOS, keep the screen on while the person waits for a summary.** While the summary card is on screen and a
    summary runs, the idle timer is off, and the card says so in one line. It turns back on when the summary ends or
    the person leaves. Android does not need it after item 1.
+
+   **Built (items 1 and 2):** `LanguageModelEngine.runsInBackground`, false by default and true for `LlamaRunner`.
+   `SummaryCoordinator.enteredBackground()` stops only an engine that cannot run in the background, and the queue
+   holds a lease while such an engine works, with the fraction done in Android's notification. The owner approved the
+   change to D-047. The summary card says "It goes on with the screen off" on Android, and "The screen stays on until
+   the summary is done" on iOS, where it turns the idle timer off while it is on screen.
 3. **Progress for speaker separation.** `DiarizationEngine.diarize` takes a progress callback: windows done over
    windows in the file, then one named step for grouping voices. Android's ONNX engine reports per window. On iOS, if
    FluidAudio cannot report, the phase shows elapsed time and the lease keeps its heartbeat.

@@ -21,8 +21,9 @@ import java.util.UUID
 
 /**
  * Runs summaries, one at a time, in steps that survive the app closing. A language model needs a lot of memory, so
- * this is the first thing to give way: it stops when the app leaves the foreground and when a recording starts, and
- * picks up from the last saved step (D-047).
+ * this is the first thing to give way: it stops when a recording starts, because recording comes first, and picks up
+ * from the last saved step. Leaving the app stops it only when the engine cannot run in the background. An engine
+ * that can, as llama.cpp on the CPU, holds the lease and goes on with the screen off (D-047).
  */
 class SummaryCoordinator(
     private val store: SummaryStore,
@@ -33,6 +34,8 @@ class SummaryCoordinator(
     private val models: (String) -> Pair<ModelDescriptor, File?>?,
     private val profile: () -> String? = { null },
     private val canRun: suspend () -> Boolean = { true },
+    /** Keeps the app running while an engine that can run in the background writes a summary. */
+    private val lease: BackgroundWorkLease? = null,
 ) {
     object Limits {
         /** Tokens of transcript or notes per request. Leaves room for instructions and the answer. */
@@ -47,7 +50,11 @@ class SummaryCoordinator(
     val updates: StateFlow<Map<UUID, SummaryProgress>> = progressFlow.asStateFlow()
     private var progress: Map<UUID, SummaryProgress>
         get() = progressFlow.value
-        set(value) { progressFlow.value = value }
+        set(value) {
+            progressFlow.value = value
+            reportToLease()
+        }
+    private var leaseFraction: Double? = null
 
     private var worker: Job? = null
     private var running: UUID? = null
@@ -93,6 +100,23 @@ class SummaryCoordinator(
         job.join()
     }
 
+    /** The app left the foreground. An engine that can run in the background goes on, and any other stops. */
+    suspend fun enteredBackground() {
+        if (!engine.runsInBackground) suspend()
+    }
+
+    /**
+     * Shows the running summary's progress where the system shows the lease: Android's notification. Only when the
+     * fraction moves: the live text changes many times a second.
+     */
+    private fun reportToLease() {
+        val lease = lease?.takeIf { engine.runsInBackground } ?: return
+        val fraction = running?.let { progress[it]?.fraction } ?: return
+        if (fraction == leaseFraction) return
+        leaseFraction = fraction
+        scope.launch { lease.update(fraction) }
+    }
+
     /** Starts work if there is any and conditions allow it. Safe to call at any time. */
     fun resume() {
         scope.launch { resumeInside() }
@@ -112,12 +136,16 @@ class SummaryCoordinator(
             val hasWork = runCatching { store.summaryJobs() }.getOrDefault(emptyList()).isNotEmpty()
             // Waiting must stay cancelable: `suspend` waits for this coroutine.
             if (hasWork && canRun() && runCatching { arbiter.acquireCancelable() }.isSuccess) {
+                val lease = lease?.takeIf { engine.runsInBackground }
+                leaseFraction = null
+                lease?.begin("")
                 try {
                     processJobs()
                 } finally {
                     withContext(NonCancellable) {
                         engine.unload()
                         arbiter.release()
+                        lease?.end()
                     }
                 }
             }

@@ -128,8 +128,11 @@ public actor ScriptedLanguageEngine: LanguageModelEngine {
     public var sectionAnswers: [String] = []
     /// What the next translation requests get. After these, the lines come back unchanged.
     public var translations: [String] = []
+    public nonisolated let runsInBackground: Bool
 
-    public init() {}
+    public init(runsInBackground: Bool = false) {
+        self.runsInBackground = runsInBackground
+    }
 
     public func setFailAfter(_ value: Int?) {
         failAfter = value

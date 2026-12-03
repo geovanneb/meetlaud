@@ -24,6 +24,10 @@ public extension L10n {
         public static var checkThis: String { text("summary.check_this") }
         public static var emptySection: String { text("summary.empty_section") }
         public static var incomplete: String { text("summary.incomplete") }
+        /// iOS: the model there cannot run with the app in the background, so the screen stays on.
+        public static var keepsScreenOn: String { text("summary.keeps_screen_on") }
+        /// Android: the model there runs on the CPU, which goes on with the screen off.
+        public static var continuesInBackground: String { text("summary.continues_in_background") }
         public static var statusQueued: String { text("summary.status_queued") }
         public static var statusReading: String { text("summary.status_reading") }
         public static var statusWriting: String { text("summary.status_writing") }

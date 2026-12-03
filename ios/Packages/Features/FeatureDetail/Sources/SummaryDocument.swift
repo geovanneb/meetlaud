@@ -2,6 +2,7 @@ import DesignSystem
 import Domain
 import Localization
 import SwiftUI
+import UIKit
 
 /// A summary as a document: every claim shows where it came from, or that it needs checking.
 struct SummaryDocument: View {
@@ -61,6 +62,12 @@ struct SummaryDocument: View {
                     .font(.dsMeta)
                     .foregroundStyle(Color.dsSecondaryText)
                     .accessibilityIdentifier("summary.status")
+                // The model here needs the app in front, and a long summary outlasts the screen's timeout (D-047).
+                Text(L10n.Summary.keepsScreenOn)
+                    .font(.dsNote)
+                    .foregroundStyle(Color.dsSecondaryText)
+                    .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+                    .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
             }
             Button(L10n.Common.cancel, role: .cancel) {
                 Task { await model.cancel(summary) }

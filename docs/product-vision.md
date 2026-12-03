@@ -51,7 +51,7 @@ These points must appear in the public documentation and in the app, when releva
 - **Phone calls.** Apple offers no supported way for an app to record calls. Our path is to import the recording iOS makes itself, where it exists.
 - **Audio from other apps.** The app captures the microphone. A video call on speaker on the same iPhone depends on how the system handles the audio session.
 - **Starting a recording.** It must happen with the app in the foreground. Controls and widgets open the app, because the system does not allow capture to start fully in the background.
-- **Background summaries.** iPhones may not give apps GPU access in the background. Summaries with a downloaded model may need the app to be open. See [On-device AI](on-device-ai.md).
+- **Background summaries.** iPhones may not give apps GPU access in the background, so on iPhone a summary needs the app open, and the screen stays on while it is written. Android runs the model on the CPU, and a summary goes on with the screen off (D-047). See [On-device AI](on-device-ai.md).
 - **AI quality.** On-device models are smaller than cloud models. Quality is good for summaries and direct questions, but does not match frontier models at long reasoning.
 - **Older devices.** Summaries and chat need more memory. Every iPhone on iOS 26 records and transcribes, but not all of them summarize.
 

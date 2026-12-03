@@ -27,19 +27,29 @@ private struct Harness {
     let store = FakeSummaryStore()
     let transcripts = FakeTranscriptStore()
     let speakers = FakeSpeakerStore()
-    let engine = ScriptedLanguageEngine()
+    let engine: ScriptedLanguageEngine
     let arbiter = ModelArbiter()
     let gate = Gate(true)
+    let lease = FakeLease()
     let coordinator: SummaryCoordinator
     let id = RecordingID()
 
-    init() {
+    init(runsInBackground: Bool = false) {
         let gate = gate
+        engine = ScriptedLanguageEngine(runsInBackground: runsInBackground)
         coordinator = SummaryCoordinator(
             store: store, transcripts: transcripts, speakers: speakers, engine: engine, arbiter: arbiter,
             models: { $0 == "llm" ? (model, nil) : nil },
             canRun: { gate.isOpen },
+            lease: lease,
         )
+    }
+
+    /// Waits until the first section is saved, with the second one still to write.
+    func firstSectionDone() async throws {
+        for _ in 0 ..< 200 where await store.summaries(for: id).first?.sections.isEmpty != false {
+            try await Task.sleep(for: .milliseconds(2))
+        }
     }
 
     func addTranscript(lines: Int = 2) async throws {
@@ -137,6 +147,33 @@ struct SummaryCoordinatorTests {
         let summary = await harness.store.summaries(for: harness.id).first
         #expect(summary?.sections.count == 2, "No section is written twice")
         #expect(summary?.isComplete == true)
+    }
+
+    @Test func `leaving the app stops an engine that cannot run in the background`() async throws {
+        let harness = Harness()
+        try await harness.addTranscript()
+        await harness.engine.setDelay(.milliseconds(30))
+        try await harness.coordinator.enqueue(harness.id, template: template, modelID: "llm", language: "en")
+        try await harness.firstSectionDone()
+        await harness.coordinator.enteredBackground()
+        #expect(await harness.store.jobs.first?.nextSection == 1)
+        #expect(await harness.coordinator.currentProgress[harness.store.jobs[0].summaryID]?.phase == .waiting)
+        #expect(await harness.lease.log.isEmpty, "Nothing holds the app open for work that stopped")
+    }
+
+    @Test func `an engine that can run in the background goes on, and holds the app open`() async throws {
+        let harness = Harness(runsInBackground: true)
+        try await harness.addTranscript()
+        await harness.engine.setDelay(.milliseconds(30))
+        try await harness.coordinator.enqueue(harness.id, template: template, modelID: "llm", language: "en")
+        try await harness.firstSectionDone()
+        await harness.coordinator.enteredBackground()
+        try await harness.finished()
+        #expect(await harness.store.summaries(for: harness.id).first?.isComplete == true)
+        for _ in 0 ..< 200 where await harness.lease.log.count < 2 {
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        #expect(await harness.lease.log == ["begin ", "end"])
     }
 
     @Test func `nothing runs while the app cannot use the GPU`() async throws {

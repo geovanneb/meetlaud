@@ -22,6 +22,9 @@ class LlamaRunner(private val language: LlamaLanguageEngine, private val search:
         search.unload()
     }
 
+    /** llama.cpp runs on the CPU, which Android lets go on with the screen off while the work service holds. */
+    override val runsInBackground = true
+
     override fun generate(request: LanguageRequest): Flow<String> = language.generate(request)
     override suspend fun modelID(language: String?): String? = search.modelID(language)
     override suspend fun detectLanguage(text: String): String? = search.detectLanguage(text)

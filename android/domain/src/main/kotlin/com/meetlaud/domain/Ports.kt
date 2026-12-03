@@ -43,6 +43,11 @@ data class LanguageSpeed(val modelID: String, val tokensPerSecond: Double, val f
 
 /** Writes text. Every model in the app sits behind this. */
 interface LanguageModelEngine : ModelRunner {
+    /**
+     * Whether it can keep generating with the app in the background. An engine on the CPU can. One on the GPU cannot
+     * on iOS, where Metal work in the background can crash the app (D-047).
+     */
+    val runsInBackground: Boolean get() = false
     fun generate(request: LanguageRequest): Flow<String>
 }
 
