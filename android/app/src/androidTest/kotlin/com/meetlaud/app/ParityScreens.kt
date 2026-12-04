@@ -31,6 +31,7 @@ class ParityScreens {
     val compose = createEmptyComposeRule()
     private lateinit var scenario: ActivityScenario<MainActivity>
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+    private val router get() = (instrumentation.targetContext.applicationContext as MeetlaudApplication).container(null).router
     private val folder get() = File(instrumentation.targetContext.getExternalFilesDir(null), "parity").apply { mkdirs() }
 
     @Before
@@ -80,6 +81,10 @@ class ParityScreens {
         compose.waitUntilAtLeastOneExists(hasTestTag("recorder.saving"), 5000)
         Thread.sleep(2000)
         shoot("recorder-saving")
+        // One container lives for the whole run: a save still going would open its recording in the middle of the
+        // next test, as it does for a person waiting on this screen. On a slow emulator that took the next test's list
+        // away.
+        compose.waitUntil(15000) { !router.isRecorderPresented }
     }
 
     /** A save that keeps failing: the recording opens to what can be done, and offers its audio as a WAV (SP-9). */
@@ -88,7 +93,6 @@ class ParityScreens {
         ShowcaseAssembler.fails = true
         try {
             // One container lives for the whole run, and an earlier step may have left a recording open.
-            val router = (instrumentation.targetContext.applicationContext as MeetlaudApplication).container(null).router
             instrumentation.runOnMainSync {
                 router.select(com.meetlaud.app.routing.Destination.HOME)
                 router.setPath(emptyList(), com.meetlaud.app.routing.Destination.HOME)
