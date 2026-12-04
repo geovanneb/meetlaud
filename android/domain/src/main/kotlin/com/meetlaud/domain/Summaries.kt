@@ -156,8 +156,41 @@ data class SummaryProgress(
     val fraction: Double,
     /** What the model has written so far in the current section. */
     val partial: String? = null,
+    /** When the model started on this summary, kept from reading to writing. Null while it waits. */
+    val startedAt: Instant? = null,
+    /** When the current phase started, and its fraction then, to measure its speed. */
+    val phaseStartedAt: Instant? = null,
+    val phaseStartFraction: Double = 0.0,
 ) {
     enum class Phase { QUEUED, READING, WRITING, WAITING }
+
+    /** Whether the model is working on it now, rather than waiting for its turn or for the phone. */
+    val isWorking: Boolean get() = phase == Phase.READING || phase == Phase.WRITING
+
+    /** This progress, with the times kept from the one before: a phase keeps its start while it lasts (SP-9). */
+    fun continuing(previous: SummaryProgress?, now: Instant): SummaryProgress {
+        if (!isWorking) return this
+        val samePhase = previous != null && previous.phase == phase && previous.phaseStartedAt != null
+        return copy(
+            startedAt = previous?.startedAt ?: now,
+            phaseStartedAt = if (samePhase) previous!!.phaseStartedAt else now,
+            phaseStartFraction = if (samePhase) previous!!.phaseStartFraction else fraction,
+        )
+    }
+
+    /**
+     * Time left in this phase, from its speed so far. The same rule as `JobProgress`: nothing until it can be measured,
+     * since a guess from the first seconds would jump around. Reading is followed by writing, so only writing, the last
+     * phase, says how long is left.
+     */
+    fun estimatedRemaining(now: Instant): TimeInterval? {
+        val started = phaseStartedAt ?: return null
+        if (phase != Phase.WRITING) return null
+        val done = fraction - phaseStartFraction
+        val elapsed = java.time.Duration.between(started, now).toMillis() / 1000.0
+        if (done < 0.05 || elapsed < 5 || fraction >= 1) return null
+        return elapsed / done * (1 - fraction)
+    }
 }
 
 /**

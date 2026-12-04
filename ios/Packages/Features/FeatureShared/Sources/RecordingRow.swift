@@ -8,6 +8,7 @@ public struct RecordingRow: View {
     private let recording: Recording
     private let progress: JobProgress?
     private let showsDay: Bool
+    @Environment(\.recordingSaves) private var saves
 
     public init(recording: Recording, progress: JobProgress? = nil, showsDay: Bool = true) {
         self.recording = recording
@@ -15,15 +16,25 @@ public struct RecordingRow: View {
         self.showsDay = showsDay
     }
 
+    /// Set while the recording's audio is not saved yet. It takes the place of the transcription's badge, since a
+    /// recording cannot be transcribed before it is saved.
+    private var saving: SaveProgress? {
+        saves[recording.id]
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xSmall) {
             RowLabel(recording.title, detail: detail)
-            if let progress {
+            if let saving {
+                saving.badge
+                    .transition(.opacity)
+            } else if let progress {
                 progress.badge
                     .transition(.opacity)
             }
         }
         .motion(Motion.standard, value: progress?.phase)
+        .motion(Motion.standard, value: saving?.hasFailed)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Spacing.xSmall)
         .contentShape(.rect)
@@ -33,7 +44,11 @@ public struct RecordingRow: View {
 
     private var detail: String {
         var parts = [recording.createdAt.formatted(date: showsDay ? .abbreviated : .omitted, time: .shortened)]
-        parts.append(recording.status == .capturing ? L10n.Recorder.statusRecording : recording.duration.clock)
+        if let saving {
+            parts.append(saving.statusText)
+        } else {
+            parts.append(recording.status == .capturing ? L10n.Recorder.statusRecording : recording.duration.clock)
+        }
         if recording.wasRecovered {
             parts.append(L10n.Recorder.recovered)
         }

@@ -28,6 +28,8 @@ class RecordingCoordinator(
     private val files: RecordingFiles,
     private val assembler: AudioAssembler,
     private val activity: RecordingActivityPresenter,
+    /** Keeps the app running while audio is saved: the microphone no longer does once capture stops. */
+    private val lease: BackgroundWorkLease,
     private val now: () -> Instant = { Instant.now() },
 ) {
     object Limits {
@@ -39,6 +41,8 @@ class RecordingCoordinator(
         const val STORAGE_CHECK_INTERVAL: TimeInterval = 5.0
         /** The ongoing notification updates by itself; the app refreshes it only this often. */
         const val ACTIVITY_UPDATE_INTERVAL: TimeInterval = 30.0
+        /** Saving progress moves in steps of half a percent: enough to see it move, few enough to cost nothing. */
+        const val SAVE_STEP = 0.005
     }
 
     private val lane = actorLane()
@@ -54,6 +58,14 @@ class RecordingCoordinator(
     private var lastStorageCheck: TimeInterval = 0.0
     private var lastActivityUpdate: TimeInterval = 0.0
     private var listener: Job? = null
+
+    /** Every recording whose audio is not saved yet: the one saved after Stop, and any a crash or a failure left. */
+    private val saving = MutableStateFlow<Map<RecordingID, SaveProgress>>(emptyMap())
+    val saves: StateFlow<Map<RecordingID, SaveProgress>> = saving.asStateFlow()
+    val currentSaves: Map<RecordingID, SaveProgress> get() = saving.value
+    /** Saves that hold the lease. Stop and recovery can overlap, and the lease ends with the last one. */
+    private var leaseHolders = 0
+    private var isRecovering = false
 
     val currentSnapshot: RecordingSnapshot get() = snapshot
 
@@ -75,6 +87,9 @@ class RecordingCoordinator(
             throw error
         }
 
+        runCatching { files.segmentsDirectory(recording.id) }.getOrNull()?.let {
+            assembler.encodeAhead(it, files.audioFile(recording.id))
+        }
         current = recording
         lastStorageCheck = 0.0
         lastActivityUpdate = 0.0
@@ -117,20 +132,26 @@ class RecordingCoordinator(
         snapshot = snapshot.copy(status = CaptureStatus.Finishing)
         activity.update(CaptureStatus.Finishing, snapshot.recorded)
 
+        // Before the microphone stops, since that is what kept the app running until now.
+        holdLease(recording.title)
         try {
             // A failure here leaves the recording in `capturing` with its segments, for recovery.
             engine.stop()
-            val duration = assembler.assemble(files.segmentsDirectory(recording.id), files.audioFile(recording.id))
+            val duration = save(recording)
             recording = recording.copy(duration = maxOf(0.0, duration), status = RecordingStatus.READY)
             store.update(recording)
             runCatching { files.removeSegments(recording.id) }
+            setSave(recording.id, null)
         } catch (error: Exception) {
+            markFailed(recording.id)
+            releaseLease()
             engine.deactivate()
             activity.end()
             current = null
             snapshot = RecordingSnapshot()
             throw error
         }
+        releaseLease()
         engine.deactivate()
         activity.end()
         current = null
@@ -167,28 +188,104 @@ class RecordingCoordinator(
 
     // MARK: - Recovery
 
-    /** Finishes recordings that a crash left behind. Returns the ones it saved. */
+    /**
+     * Finishes recordings that a crash or a failed save left behind. Returns the ones it saved. Safe to call again at
+     * any time, such as when the app comes back: a call while another runs returns nothing.
+     */
     suspend fun recoverInterrupted(): List<Recording> = isolated {
+        if (isRecovering) return@isolated emptyList()
+        isRecovering = true
+        try {
+            recoverInside()
+        } finally {
+            isRecovering = false
+        }
+    }
+
+    private suspend fun recoverInside(): List<Recording> {
         val recovered = mutableListOf<Recording>()
-        for (recording in store.recordings(RecordingStatus.CAPTURING)) {
-            if (recording.id == current?.id) continue
+        val waiting = store.recordings(RecordingStatus.CAPTURING).filter { it.id != current?.id }
+        // Each one shows as not saved yet until its turn, not only the one being saved.
+        for (recording in waiting) {
+            if (files.hasSegments(recording.id) && saving.value[recording.id] == null) {
+                setSave(recording.id, SaveProgress(startedAt = now(), hasFailed = true))
+            }
+        }
+        for (recording in waiting) {
             if (!files.hasSegments(recording.id)) {
                 store.delete(recording.id)
                 runCatching { files.removeAll(recording.id) }
+                setSave(recording.id, null)
                 continue
             }
+            holdLease(recording.title)
             val duration = try {
-                assembler.assemble(files.segmentsDirectory(recording.id), files.audioFile(recording.id))
+                save(recording)
             } catch (_: Exception) {
-                // Keep the segments. A later launch, or a future version, can try again.
+                // Keep the segments. A later try, or a future version, can save them.
+                markFailed(recording.id)
+                releaseLease()
                 continue
             }
+            releaseLease()
             val saved = recording.copy(duration = maxOf(0.0, duration), status = RecordingStatus.READY, wasRecovered = true)
             store.update(saved)
             runCatching { files.removeSegments(saved.id) }
+            setSave(saved.id, null)
             recovered.add(saved)
         }
-        recovered
+        return recovered
+    }
+
+    /**
+     * Writes the recording's audio as a WAV file the person can keep and share, after saving failed more than once.
+     * The recording stays as it is, with its segments, so a later version or a later try can still save it.
+     */
+    suspend fun saveAsWav(id: RecordingID, to: File) {
+        val segments = isolated {
+            if (id == current?.id || !files.hasSegments(id)) throw RecordingException(RecordingError.NO_ACTIVE_RECORDING)
+            files.segmentsDirectory(id)
+        }
+        assembler.writeWav(segments, to)
+    }
+
+    // MARK: - Saving
+
+    /** Encodes the segments into the final file, with progress for the screens and the system. */
+    private suspend fun save(recording: Recording): TimeInterval {
+        val id = recording.id
+        setSave(id, SaveProgress(startedAt = now(), failures = saving.value[id]?.failures ?: 0))
+        return assembler.assemble(files.segmentsDirectory(id), files.audioFile(id)) { fraction ->
+            scope.launch { report(fraction, id) }
+        }
+    }
+
+    /** Progress only moves forward, and only in steps worth drawing. */
+    private suspend fun report(fraction: Double, id: RecordingID) {
+        val progress = saving.value[id] ?: return
+        if (progress.hasFailed) return
+        if (fraction < progress.fraction + Limits.SAVE_STEP && !(fraction >= 1 && progress.fraction < 1)) return
+        setSave(id, progress.copy(fraction = fraction))
+        lease.update(fraction)
+    }
+
+    private fun markFailed(id: RecordingID) {
+        val progress = saving.value[id] ?: SaveProgress(startedAt = now())
+        setSave(id, progress.copy(hasFailed = true, failures = progress.failures + 1))
+    }
+
+    private fun setSave(id: RecordingID, progress: SaveProgress?) {
+        saving.value = if (progress == null) saving.value - id else saving.value + (id to progress)
+    }
+
+    private suspend fun holdLease(title: String) {
+        leaseHolders += 1
+        if (leaseHolders == 1) lease.begin(title)
+    }
+
+    private suspend fun releaseLease() {
+        leaseHolders = maxOf(0, leaseHolders - 1)
+        if (leaseHolders == 0) lease.end()
     }
 
     // MARK: - Engine events

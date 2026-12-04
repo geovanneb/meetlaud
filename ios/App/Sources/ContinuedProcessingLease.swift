@@ -16,16 +16,25 @@ final class ContinuedProcessingLease: BackgroundWorkLease {
     private static let transcriptionUnits: Int64 = 9000
     private static let heartbeatInterval: Duration = .seconds(10)
 
+    /// The middle of the task's identifier, listed in BGTaskSchedulerPermittedIdentifiers.
+    private let kind: String
+    /// The line under the title in the system's progress.
+    private let subtitle: String
     private var task: BGContinuedProcessingTask?
     private var heartbeat: Task<Void, Never>?
     /// The task this lease asked for last. Nil when nothing is requested.
     private var requested: String?
 
+    init(kind: String = "transcribe", subtitle: String = "") {
+        self.kind = kind
+        self.subtitle = subtitle
+    }
+
     func begin(title: String) async {
         guard requested == nil else { return }
         // Must match BGTaskSchedulerPermittedIdentifiers, which starts with the bundle identifier.
         guard let prefix = Bundle.main.bundleIdentifier else { return }
-        let identifier = "\(prefix).transcribe.\(UUID().uuidString)"
+        let identifier = "\(prefix).\(kind).\(UUID().uuidString)"
         requested = identifier
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { [weak self] task in
             guard let task = task as? BGContinuedProcessingTask else { return }
@@ -33,7 +42,7 @@ final class ContinuedProcessingLease: BackgroundWorkLease {
                 self?.attach(task)
             }
         }
-        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: "")
+        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: subtitle)
         request.strategy = .fail
         do {
             try BGTaskScheduler.shared.submit(request)

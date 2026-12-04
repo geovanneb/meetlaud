@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,6 +62,9 @@ import com.meetlaud.app.designsystem.Spacing
 import com.meetlaud.app.designsystem.abbreviatedDateTime
 import com.meetlaud.app.designsystem.clock
 import com.meetlaud.app.feature.shared.NamePrompt
+import com.meetlaud.app.feature.shared.LocalRecordingSaves
+import com.meetlaud.app.feature.shared.NotSavedCard
+import com.meetlaud.app.feature.shared.SavingCard
 import com.meetlaud.app.feature.shared.LocalPreferences
 import com.meetlaud.app.feature.shared.TranscribeOutcome
 import com.meetlaud.app.feature.shared.TranscriptionStatusCard
@@ -73,6 +78,8 @@ import com.meetlaud.app.routing.LocalRouter
 import com.meetlaud.app.shell.Screen
 import com.meetlaud.domain.AskPreferences
 import com.meetlaud.domain.Recording
+import com.meetlaud.domain.RecordingStatus
+import com.meetlaud.domain.SaveProgress
 import com.meetlaud.domain.TranscribePlan
 import com.meetlaud.domain.TranscriptVersion
 import kotlinx.coroutines.launch
@@ -106,6 +113,12 @@ fun DetailScreen(model: DetailModel) {
         if (model.opensOnSummary) tab = Tab.SUMMARY
     }
     LaunchedEffect(model.id) { model.trackPlayback() }
+    val saves = LocalRecordingSaves.current
+    val saved = saves[model.id] == null
+    LaunchedEffect(saved) {
+        // Saved by another try while this screen was open: show the recording itself.
+        if (saved && model.recording?.status == RecordingStatus.CAPTURING) model.load()
+    }
     DisposableEffect(model.id) { onDispose { model.close() } }
     LaunchedEffect(model.progress) {
         model.refreshTranscript()
@@ -159,6 +172,7 @@ fun DetailScreen(model: DetailModel) {
     ) {
         val recording = model.recording
         when {
+            recording?.status == RecordingStatus.CAPTURING -> NotSaved(recording, saves[recording.id])
             model.failed -> EmptyState(L10n.Detail.unavailableTitle, L10n.Detail.unavailableMessage, "exclamationmark.triangle")
             recording == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ProgressRing(null) }
             else -> Column(Modifier.fillMaxSize().navigationBarsPadding()) {
@@ -317,3 +331,19 @@ val TranscribePlan.message: String
 
 @Suppress("unused")
 private val unusedPreferences = LocalPreferences
+
+/** A recording whose audio is not saved yet: its save in progress, or what the person can do about a failed one. */
+@Composable
+private fun NotSaved(recording: Recording, progress: SaveProgress?) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(Spacing.medium),
+    ) {
+        Text(recording.title, style = DsType.pageTitle, color = Ds.primaryText.value)
+        if (progress != null && !progress.hasFailed) {
+            SavingCard(progress)
+        } else {
+            NotSavedCard(recording, progress ?: SaveProgress(startedAt = java.time.Instant.now(), hasFailed = true))
+        }
+    }
+}

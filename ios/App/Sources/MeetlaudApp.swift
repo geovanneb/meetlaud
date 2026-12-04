@@ -4,6 +4,7 @@ import Domain
 import FeatureLibrary
 import FeatureModels
 import FeatureRecording
+import FeatureShared
 import ModelDelivery
 import SwiftUI
 import SystemBridges
@@ -35,6 +36,14 @@ struct MeetlaudApp: App {
         }
     }
 
+    /// What a screen can do about a recording that is not saved yet.
+    private static func saveActions(_ recorder: RecordingController) -> RecordingSaveActions {
+        RecordingSaveActions(
+            retry: { recorder.recover() },
+            saveAsWAV: { try await recorder.saveAsWAV($0, to: $1) },
+        )
+    }
+
     var body: some Scene {
         WindowGroup {
             let composition = Composition(container: container)
@@ -45,6 +54,8 @@ struct MeetlaudApp: App {
                 accessory: { RecordingPill(controller: container.recorder) },
                 recorder: { RecordingScreen(controller: container.recorder) },
             )
+            .environment(\.recordingSaves, container.recorder.saves)
+            .environment(\.recordingSaveActions, Self.saveActions(container.recorder))
             .modifier(RecorderPrompts(controller: container.recorder))
             .modifier(ImportPrompts(library: container.library))
             .sheet(isPresented: Bindable(container.models).showsSetup) {

@@ -63,9 +63,10 @@ class DiarizationTest {
         engine.prepare(ModelDescriptor(id = "test", displayName = "Test", roles = emptyList(), runtime = ModelRuntime.ONNX, languages = emptyList()), models)
         val samples = readWav(audio!!)
         var offset = 0
+        val read = mutableListOf<Long>()
         val turns = engine.diarize({
             if (offset >= samples.size) null else samples.copyOfRange(offset, minOf(samples.size, offset + 4096)).also { offset += it.size }
-        }, SpeakerCount.Automatic)
+        }, SpeakerCount.Automatic) { read += it }
         engine.unload()
         val truth = Regex("""\["(\w+)", ([\d.]+), ([\d.]+)]""").findAll(File(audio.parentFile, "truth.json").readText())
             .map { Triple(it.groupValues[1], it.groupValues[2].toDouble(), it.groupValues[3].toDouble()) }.toList()
@@ -79,6 +80,8 @@ class DiarizationTest {
         byVoice.values.forEach { assertEquals(it.toString(), 1, it.toSet().size) }
         assertEquals(3, byVoice.values.map { it.first() }.toSet().size)
         assertTrue(turns.all { it.embedding.size == 256 })
+        // Progress for the screens (SP-9): once per window, always forward, up to the whole file.
+        assertTrue(read.size > 1 && read.zipWithNext().all { (a, b) -> b >= a } && read.last() == samples.size.toLong())
     }
 
     private fun readWav(file: File): FloatArray {

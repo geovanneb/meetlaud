@@ -66,6 +66,8 @@ import com.meetlaud.app.designsystem.TextAction
 import com.meetlaud.app.designsystem.completeDate
 import com.meetlaud.app.designsystem.formatted
 import com.meetlaud.app.designsystem.RowDivider
+import com.meetlaud.app.feature.shared.LocalRecordingSaves
+import com.meetlaud.app.feature.shared.canOpen
 import com.meetlaud.app.feature.shared.RecordingRow
 import com.meetlaud.app.localization.L10n
 import com.meetlaud.app.localization.Strings
@@ -76,7 +78,6 @@ import com.meetlaud.domain.CalendarAccess
 import com.meetlaud.domain.CalendarEvent
 import com.meetlaud.domain.CalendarGrid
 import com.meetlaud.domain.Recording
-import com.meetlaud.domain.RecordingStatus
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -170,7 +171,7 @@ fun CalendarScreen(model: HomeModel, onRecordEvent: (CalendarEvent) -> Unit) {
                                     canRecord = item.event.end.isAfter(Instant.now()),
                                 ) { onRecordEvent(item.event) }
                                 is AgendaItem.Meeting -> {
-                                    val enabled = item.recording.status == RecordingStatus.READY
+                                    val enabled = item.recording.canOpen(LocalRecordingSaves.current)
                                     Box(
                                         Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)
                                             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { router.push(AppRoute.Recording(item.recording.id)) }

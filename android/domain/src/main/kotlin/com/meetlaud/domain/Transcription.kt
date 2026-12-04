@@ -151,11 +151,11 @@ data class JobProgress(
     }
 
     /** Whether the fraction says something now. */
-    val isMeasurable: Boolean get() = phase == Phase.TRANSCRIBING
+    val isMeasurable: Boolean get() = phase == Phase.TRANSCRIBING || phase == Phase.SEPARATING_SPEAKERS
 
     /** Time left, from the speed of this run so far. Null until there is enough to measure. */
     fun estimatedRemaining(now: Instant): TimeInterval? {
-        if (phase != Phase.TRANSCRIBING || phaseStartedAt == null) return null
+        if (!isMeasurable || phaseStartedAt == null) return null
         val done = fraction - phaseStartFraction
         val elapsed = Duration.between(phaseStartedAt, now).toMillis() / 1000.0
         if (done < 0.05 || elapsed < 5 || fraction >= 1) return null

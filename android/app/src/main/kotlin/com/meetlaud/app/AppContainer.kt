@@ -69,6 +69,8 @@ import com.meetlaud.app.feature.shared.Sharing
 import com.meetlaud.app.infra.archive.LibraryArchive
 import com.meetlaud.app.infra.system.SystemAuthenticator
 import com.meetlaud.app.infra.system.SystemNotifier
+import com.meetlaud.app.infra.system.SystemBatteryAdvice
+import com.meetlaud.app.feature.shared.BatteryAdvice
 import com.meetlaud.app.localization.L10n
 import com.meetlaud.domain.NotificationPreferences
 import java.util.UUID
@@ -78,7 +80,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import java.io.File
 
 /** The composition root: builds the object graph once, at launch, as AppContainer.swift. */
-class AppContainer(context: Context, showcase: Boolean) {
+class AppContainer(context: Context, showcase: Boolean, slowSave: Boolean = false) {
     init { ForegroundWork.install(context) }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val router = AppRouter()
@@ -127,6 +129,8 @@ class AppContainer(context: Context, showcase: Boolean) {
         store = store, transcripts = store, speakers = store, engine = llama, arbiter = arbiter,
         models = ::installedModel,
         profile = { preferences.string(SummaryPreferences.PROFILE_KEY)?.takeIf { it.isNotBlank() } },
+        // A long summary on a slow phone outlasts the screen's timeout, and llama.cpp can go on without it (D-047).
+        lease = WorkServiceLease("summary") { L10n.Summary.statusWriting },
     )
     val summaries = SummaryCenter(summaryQueue, modelManager, store, preferences, scope)
     val skills = SkillLibrary(preferences)
@@ -163,10 +167,16 @@ class AppContainer(context: Context, showcase: Boolean) {
         engines = { runtime -> runners(runtime) as? com.meetlaud.domain.TranscriptionEngine },
     )
     val transcription = TranscriptionCenter(transcriptions, modelManager, scope)
-    val home = HomeModel(store, calendar, calendarChoices, scope)
+    // The showcase is for screenshots, which never show a tip about this phone's battery.
+    val home = HomeModel(store, calendar, calendarChoices, scope, if (showcase) BatteryAdvice.None else SystemBatteryAdvice(context, store, preferences))
     val libraryService = LibraryService(store, files, MediaAudioProcessor())
     val library = LibraryController(libraryService, store, preferences, context, scope)
-    val recordingCoordinator = RecordingCoordinator(if (showcase) ShowcaseCaptureEngine() else LiveCaptureEngine(context), store, files, AacAssembler(), RecordingNotificationPresenter(context))
+    val recordingCoordinator = RecordingCoordinator(
+        if (showcase) ShowcaseCaptureEngine() else LiveCaptureEngine(context), store, files,
+        if (showcase) ShowcaseAssembler(slow = slowSave) else AacAssembler(), RecordingNotificationPresenter(context),
+        // Saving a long meeting on a slow phone takes minutes, and the microphone no longer keeps the app running.
+        WorkServiceLease("saving") { "${L10n.Recorder.statusFinishing} · $it" },
+    )
     val recorder = RecordingController(recordingCoordinator, LiveMicrophonePermission(permissions), router, preferences, scope)
     val calendarProvider = SystemCalendarProvider(context, permissions)
     val people = com.meetlaud.app.feature.people.PeopleModel(store, speakerService, store)
@@ -246,6 +256,10 @@ class AppContainer(context: Context, showcase: Boolean) {
         isForeground = active
         scope.launch {
             if (active) {
+                // Work that Android paused at its time limit goes on now that the person is here (SP-9).
+                ForegroundWork.resume()
+                // A save that failed, or that Android stopped, gets another try each time the person comes back.
+                recorder.recover()
                 transcriptions.retryHeld()
                 summaryQueue.resume()
                 knowledgeIndexer.run()
@@ -255,7 +269,7 @@ class AppContainer(context: Context, showcase: Boolean) {
                 scheduleReminders()
                 askQueue.stopAndRelease()
                 knowledgeIndexer.suspend()
-                summaryQueue.suspend()
+                summaryQueue.enteredBackground()
             }
         }
     }

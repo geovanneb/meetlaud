@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import com.meetlaud.app.infra.audio.AudioDecoder
 import com.meetlaud.domain.DiarizationEngine
+import com.meetlaud.domain.DiarizationProgress
 import com.meetlaud.domain.ModelDescriptor
 import com.meetlaud.domain.SpeakerCount
 import com.meetlaud.domain.SpeakerTurn
@@ -74,12 +75,20 @@ class OnnxDiarizationEngine : DiarizationEngine {
         embedding = null
     }
 
-    override suspend fun diarize(file: File, speakers: SpeakerCount): List<SpeakerTurn> = withContext(lane) {
-        AudioDecoder(file, SAMPLE_RATE).use { decoder -> diarize(decoder::read, speakers) }
+    override suspend fun diarize(file: File, speakers: SpeakerCount, progress: (Double) -> Unit): List<SpeakerTurn> = withContext(lane) {
+        AudioDecoder(file, SAMPLE_RATE).use { decoder ->
+            val expected = (decoder.duration * SAMPLE_RATE).toLong()
+            diarize(decoder::read, speakers) { position ->
+                if (expected > 0) progress(DiarizationProgress.FINDING_SHARE * minOf(position.toDouble() / expected, 1.0))
+            }.also { progress(1.0) }
+        }
     }
 
-    /** The pipeline itself, over 16 kHz mono samples in pieces of any size. `read` returns null at the end. */
-    internal suspend fun diarize(read: () -> FloatArray?, speakers: SpeakerCount): List<SpeakerTurn> {
+    /**
+     * The pipeline itself, over 16 kHz mono samples in pieces of any size. `read` returns null at the end. `windowDone`
+     * gets the samples read so far after each window, which is most of the time spent.
+     */
+    internal suspend fun diarize(read: () -> FloatArray?, speakers: SpeakerCount, windowDone: (Long) -> Unit = {}): List<SpeakerTurn> {
         val segmentation = segmentation ?: throw TranscriptionException(TranscriptionError.MODEL_NOT_INSTALLED)
         val embedding = embedding ?: throw TranscriptionException(TranscriptionError.MODEL_NOT_INSTALLED)
         val windows = mutableListOf<WindowActivity>()
@@ -118,6 +127,7 @@ class OnnxDiarizationEngine : DiarizationEngine {
             val activity = segment(segmentation, buffer)
             windows += WindowActivity(start, activity)
             voices += prints(embedding, buffer, filled, activity, windows.lastIndex)
+            windowDone(totalSamples)
             // The file has ended and all of what is left was in this window.
             if (finished) break
             System.arraycopy(buffer, STEP, buffer, 0, WINDOW - STEP)

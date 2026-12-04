@@ -17,7 +17,8 @@ final class ParityScreens: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = [
-            "--fake-capture", "--showcase", "-recorder.hasSeenConsent", "YES", "-models.hasSeenSetup", "YES",
+            "--fake-capture", "--showcase", "--slow-save", "-recorder.hasSeenConsent", "YES", "-models.hasSeenSetup",
+            "YES",
             "-library.sort", "newest", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
@@ -38,5 +39,32 @@ final class ParityScreens: XCTestCase {
         app.buttons["drawer.item.home"].tapWhenReady()
         app.buttons["home.add"].tapWhenReady()
         try shoot("home-add-menu")
+    }
+
+    /// Saving after Stop, slow on purpose, as a long meeting is on a slow phone.
+    func testRecorderSaving() throws {
+        app.buttons["home.record"].tapWhenReady()
+        app.buttons["recorder.stop"].tapWhenReady()
+        XCTAssertTrue(app.descendants(matching: .any)["recorder.saving"].waitForExistence(timeout: 5))
+        sleep(2)
+        try shoot("recorder-saving")
+    }
+
+    /// A save that keeps failing: the recording opens to what can be done, and offers its audio as a WAV (SP-9).
+    func testRecordingNotSaved() throws {
+        app.terminate()
+        app.launchArguments.append("--failing-save")
+        app.launch()
+        app.buttons["home.record"].tapWhenReady()
+        app.buttons["recorder.stop"].tapWhenReady()
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Not saved yet'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        row.tapWhenReady()
+        XCTAssertTrue(app.descendants(matching: .any)["recording.notSaved"].waitForExistence(timeout: 5))
+        app.buttons["notSaved.retry"].tapWhenReady()
+        app.buttons["notSaved.saveWAV"].tapWhenReady()
+        XCTAssertTrue(app.buttons["notSaved.shareWAV"].waitForExistence(timeout: 5))
+        try shoot("recording-not-saved")
     }
 }

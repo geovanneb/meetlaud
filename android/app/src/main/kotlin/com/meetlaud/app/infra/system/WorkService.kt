@@ -27,8 +27,35 @@ class WorkService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!declare()) stopSelf()
+        lastStartId = startId
+        if (!declare()) {
+            // The work ended before the service started, which is common now that a save can take a second (D-087).
+            // Android still requires startForeground after startForegroundService, or it ends the app, so the service
+            // shows itself for a moment and leaves.
+            runCatching { startForeground(ForegroundWork.ID, ForegroundWork.placeholder(this), ForegroundWork.serviceType()) }
+            leave()
+        } else {
+            isForeground = true
+            // The work may have ended while the service was starting, when nothing could stop it yet.
+            if (ForegroundWork.isIdle()) leave()
+        }
         return START_NOT_STICKY
+    }
+
+    /** In the foreground, so it may stop: before that, Android ends the app for a service that stops (SP-9). */
+    @Volatile internal var isForeground = false
+
+    /** The last start this instance handled. Main thread only. */
+    private var lastStartId = 0
+
+    /**
+     * Stops, unless new work started the service again in the meantime. A plain stopSelf would also drop that start
+     * while it still waits for onStartCommand, and Android ends the app for a start that never reached startForeground.
+     */
+    internal fun leave() {
+        isForeground = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelfResult(lastStartId)
     }
 
     /**
@@ -51,8 +78,10 @@ class WorkService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        // Android's daily limit for this kind of work. The work itself pauses and resumes later, as on iOS.
-        stopSelf()
+        // Android's daily limit for this kind of work. The work pauses, and goes on when the person opens the app,
+        // which is what the notification says: a job that just stops, with no word, looks broken (SP-9).
+        ForegroundWork.timedOut(this)
+        leave()
     }
 }
 
@@ -72,6 +101,12 @@ object ForegroundWork {
     private val holders = LinkedHashMap<String, Holder>()
     /** Null until install, as in unit tests: the work then runs without a service. */
     private var context: Context? = null
+    /**
+     * Android ended the service at its time limit. Android allows no new service of that type until the person opens
+     * the app, so the work waits for that, with one notification that says so, instead of starting it again and again.
+     */
+    private var pausedByAndroid = false
+    private const val PAUSED_TAG = "work.paused"
     /** The service while it runs, to change its types without starting it again. */
     @Volatile internal var running: WorkService? = null
 
@@ -88,9 +123,35 @@ object ForegroundWork {
         holders[key] = Holder(title, progress, kind)
         val context = context ?: return
         when {
+            pausedByAndroid -> Unit
             isFirst -> runCatching { ContextCompat.startForegroundService(context, Intent(context, WorkService::class.java)) }
             before != kinds() -> redeclare()
             else -> refresh()
+        }
+    }
+
+    @Synchronized
+    internal fun isIdle(): Boolean = holders.isEmpty()
+
+    /** Android's time limit ended the service: tells the person, once, how to go on. */
+    @Synchronized
+    internal fun timedOut(context: Context) {
+        pausedByAndroid = true
+        SystemNotifier.post(context, PAUSED_TAG, L10n.System.workPausedTitle, "")
+    }
+
+    /**
+     * The person opened the app, which is when Android allows the service again: the work that was waiting gets its
+     * service and its notification back, and the pause notice goes away.
+     */
+    @Synchronized
+    fun resume() {
+        if (!pausedByAndroid) return
+        pausedByAndroid = false
+        val context = context ?: return
+        runCatching { context.getSystemService(NotificationManager::class.java).cancel(PAUSED_TAG, 0) }
+        if (holders.isNotEmpty() && running == null) {
+            runCatching { ContextCompat.startForegroundService(context, Intent(context, WorkService::class.java)) }
         }
     }
 
@@ -123,7 +184,9 @@ object ForegroundWork {
         if (holders.remove(key) == null) return
         val context = context ?: return
         when {
-            holders.isEmpty() -> context.stopService(Intent(context, WorkService::class.java))
+            // Only a service already in the foreground may be stopped. One still starting stops itself, once it is.
+            holders.isEmpty() -> running?.takeIf { it.isForeground }?.let { service -> ContextCompat.getMainExecutor(service).execute { if (isIdle()) service.leave() } }
+            pausedByAndroid -> Unit
             before != kinds() -> redeclare()
             else -> refresh()
         }
@@ -134,6 +197,13 @@ object ForegroundWork {
         val notification = notification(context) ?: return
         runCatching { context.getSystemService(NotificationManager::class.java).notify(ID, notification) }
     }
+
+    /** For a service whose work ended before it started: it must still show itself before it stops. */
+    internal fun placeholder(context: Context): Notification = NotificationCompat.Builder(context, CHANNEL)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(L10n.Nav.home)
+        .setSilent(true)
+        .build()
 
     @Synchronized
     internal fun notification(context: Context): Notification? {
@@ -151,17 +221,19 @@ object ForegroundWork {
     }
 }
 
-/** The transcription's hold on the service, as BackgroundTaskLease does on iOS. */
-class WorkServiceLease : BackgroundWorkLease {
-    private companion object { const val KEY = "transcription" }
+/**
+ * A piece of long work's hold on the service, as the continued processing lease does on iOS: a transcription, or a
+ * recording's audio being saved. Each has its own key, so one ending never stops the other's service.
+ */
+class WorkServiceLease(private val key: String = "transcription", private val label: (String) -> String = { it }) : BackgroundWorkLease {
     private var title = ""
 
     override suspend fun begin(title: String) {
-        this.title = title
-        ForegroundWork.hold(KEY, title)
+        this.title = label(title)
+        ForegroundWork.hold(key, this.title)
     }
 
-    override suspend fun update(progress: Double) = ForegroundWork.hold(KEY, title, progress)
+    override suspend fun update(progress: Double) = ForegroundWork.hold(key, title, progress)
 
-    override suspend fun end() = ForegroundWork.release(KEY)
+    override suspend fun end() = ForegroundWork.release(key)
 }

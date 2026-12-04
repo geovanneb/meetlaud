@@ -13,6 +13,7 @@ Every 1.0 feature is built, on iPhone and on Android. What is left is proving it
 - [ ] Native review of the Japanese, Portuguese, and Spanish text
 - [ ] Siri on a device, and Lock Screen controls for the player
 - [ ] Android on more phones: from 4 GB entry-level to recent flagships, and Xiaomi, Samsung, and Pixel system quirks
+- [ ] Slow phones and long jobs: saving, speakers, and summaries that show progress and never hang ([SP-9](docs/research/SP-9-slow-devices.md))
 - [ ] Android's counterparts of the iOS extras: Home Screen widgets, a Quick Settings tile, app shortcuts, and system search
 - [ ] The Get Things Done connector on Android
 - [x] Android on [Google Play](https://play.google.com/store/apps/details?id=com.meetlaud.app)

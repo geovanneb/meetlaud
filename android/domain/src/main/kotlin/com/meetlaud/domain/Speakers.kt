@@ -45,8 +45,16 @@ sealed interface SpeakerCount {
 }
 
 interface DiarizationEngine : ModelRunner {
-    /** Reads the file by streaming, so that memory stays flat however long the meeting is. */
-    suspend fun diarize(file: File, speakers: SpeakerCount = SpeakerCount.Automatic): List<SpeakerTurn>
+    /**
+     * Reads the file by streaming, so that memory stays flat however long the meeting is. `progress` gets the fraction
+     * done, from 0 to 1, from any thread: on a slow phone, a long meeting takes many minutes (SP-9).
+     */
+    suspend fun diarize(file: File, speakers: SpeakerCount = SpeakerCount.Automatic, progress: (Double) -> Unit = {}): List<SpeakerTurn>
+}
+
+object DiarizationProgress {
+    /** Finding the voices, window by window, is most of the work. Grouping them is the rest. */
+    const val FINDING_SHARE = 0.9
 }
 
 interface SpeakerStore {
@@ -80,11 +88,11 @@ class SpeakerPipeline(
     /** Whether there is anything to run. With no model, transcripts simply have no speakers. */
     suspend fun isAvailable(): Boolean = model() != null
 
-    suspend fun run(id: RecordingID, file: File, count: SpeakerCount = SpeakerCount.Automatic) {
+    suspend fun run(id: RecordingID, file: File, count: SpeakerCount = SpeakerCount.Automatic, progress: (Double) -> Unit = {}) {
         val (descriptor, folder) = model() ?: return
         engine.prepare(descriptor, folder)
         val raw = try {
-            engine.diarize(file, count)
+            engine.diarize(file, count, progress)
         } catch (error: Throwable) {
             engine.unload()
             throw error

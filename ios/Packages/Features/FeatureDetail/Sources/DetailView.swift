@@ -142,7 +142,9 @@ public struct DetailView: View {
     }
 
     @ViewBuilder private var content: some View {
-        if model.failed {
+        if let recording = model.recording, recording.status == .capturing {
+            NotSavedPage(recording: recording) { Task { await model.load() } }
+        } else if model.failed {
             EmptyState(
                 title: L10n.Detail.unavailableTitle,
                 message: L10n.Detail.unavailableMessage,

@@ -192,7 +192,7 @@ queued ─► running ─► done
 - `JobScheduler` runs one at a time, prioritizing what the user just asked for.
 - It respects `ProcessInfo.thermalState` and Low Power Mode: it slows down or pauses, with a notice.
 - Long transcriptions use `BGContinuedProcessingTask` when the user leaves the app. The task must originate from a user action and the work must be resumable.
-- **Background GPU:** always check `BGTaskScheduler.shared.supportedResources`. There are reports of `false` on iPhone 15 Pro and 16 Pro. Submitting Metal work in the background without a guarantee can crash the app (seen in whisper.cpp). Therefore, in the background we only use engines that run on the Neural Engine or CPU. MLX LLM jobs stay in the foreground, unless `LLMCapabilities` and the spike say otherwise.
+- **Background GPU:** always check `BGTaskScheduler.shared.supportedResources`. There are reports of `false` on iPhone 15 Pro and 16 Pro. Submitting Metal work in the background without a guarantee can crash the app (seen in whisper.cpp). Therefore, in the background we only use engines that run on the Neural Engine or CPU. MLX LLM jobs stay in the foreground: `LanguageModelEngine.runsInBackground` is false for MLX and true for llama.cpp on Android, and `SummaryCoordinator.enteredBackground()` follows it (D-047).
 
 ## Data
 

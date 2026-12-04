@@ -9,6 +9,7 @@ import SwiftUI
 public struct CalendarScreen: View {
     private let model: HomeModel
     private let onRecordEvent: (CalendarEvent) -> Void
+    @Environment(\.recordingSaves) private var saves
     @Environment(AppRouter.self) private var router
     @State private var selected = Calendar.current.startOfDay(for: .now)
     @State private var isExpanded = false
@@ -150,7 +151,7 @@ public struct CalendarScreen: View {
                 RecordingRow(recording: recording, showsDay: false)
             }
             .buttonStyle(.plain)
-            .disabled(recording.status != .ready)
+            .disabled(!recording.canOpen(saves: saves))
         }
     }
 

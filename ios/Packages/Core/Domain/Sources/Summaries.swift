@@ -195,11 +195,47 @@ public struct SummaryProgress: Hashable, Sendable {
     public let fraction: Double
     /// What the model has written so far in the current section.
     public let partial: String?
+    /// When the model started on this summary, kept from reading to writing. Nil while it waits.
+    public private(set) var startedAt: Date?
+    /// When the current phase started, and its fraction then, to measure its speed.
+    public private(set) var phaseStartedAt: Date?
+    public private(set) var phaseStartFraction: Double = 0
 
     public init(phase: Phase, fraction: Double, partial: String? = nil) {
         self.phase = phase
         self.fraction = fraction
         self.partial = partial
+    }
+
+    /// Whether the model is working on it now, rather than waiting for its turn or for the phone.
+    public var isWorking: Bool {
+        phase == .reading || phase == .writing
+    }
+
+    /// This progress, with the times kept from the one before: a phase keeps its start while it lasts (SP-9).
+    public func continuing(from previous: SummaryProgress?, at now: Date) -> SummaryProgress {
+        var next = self
+        guard isWorking else { return next }
+        next.startedAt = previous?.startedAt ?? now
+        if let previous, previous.phase == phase, let started = previous.phaseStartedAt {
+            next.phaseStartedAt = started
+            next.phaseStartFraction = previous.phaseStartFraction
+        } else {
+            next.phaseStartedAt = now
+            next.phaseStartFraction = fraction
+        }
+        return next
+    }
+
+    /// Time left in this phase, from its speed so far. The same rule as `JobProgress`: nothing until it can be
+    /// measured, since a guess from the first seconds would jump around. Reading is followed by writing, so only
+    /// writing, the last phase, says how long is left.
+    public func estimatedRemaining(at now: Date) -> TimeInterval? {
+        guard phase == .writing, let phaseStartedAt else { return nil }
+        let done = fraction - phaseStartFraction
+        let elapsed = now.timeIntervalSince(phaseStartedAt)
+        guard done >= 0.05, elapsed >= 5, fraction < 1 else { return nil }
+        return elapsed / done * (1 - fraction)
     }
 }
 

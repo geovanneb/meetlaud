@@ -19,5 +19,6 @@ class MeetlaudApplication : Application() {
     fun container(intent: Intent?): AppContainer = built ?: AppContainer(
         this,
         showcase = BuildConfig.DEBUG && intent?.getBooleanExtra("showcase", false) == true,
+        slowSave = BuildConfig.DEBUG && intent?.getBooleanExtra("slowSave", false) == true,
     ).also { built = it }
 }

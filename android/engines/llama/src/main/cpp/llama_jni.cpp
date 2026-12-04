@@ -1,8 +1,10 @@
 // The JNI bridge to llama.cpp. Text goes out as UTF-8 bytes, and Kotlin decodes it, so that a character split
 // across two tokens is never cut in half.
 #include <jni.h>
+
 #include <android/log.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <mutex>
 #include <string>
@@ -65,6 +67,32 @@ Java_com_meetlaud_engines_llama_LlamaNative_countTokens(JNIEnv *env, jobject, jl
     return static_cast<jint>(tokenize(llama_model_get_vocab(model), to_string(env, text), true, true).size());
 }
 
+namespace {
+// Asks the sink, with no bytes, whether to go on, from inside a batch. One batch of a long prompt takes tens of seconds
+// on a slow phone, so asking only between batches kept a cancelled summary's model busy for close to a minute (SP-9).
+// ggml calls this on the thread that called llama_decode, the JNI thread, for every node of the graph: the sink is
+// asked at most every 50 ms.
+struct StopCheck {
+    JNIEnv *env;
+    jobject sink;
+    jmethodID onBytes;
+    jbyteArray nothing;
+    std::chrono::steady_clock::time_point last;
+    bool stopped = false;
+};
+
+bool should_stop(void *data) {
+    auto *check = static_cast<StopCheck *>(data);
+    if (check->stopped) return true;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - check->last < std::chrono::milliseconds(50)) return false;
+    check->last = now;
+    const jboolean keepGoing = check->env->CallBooleanMethod(check->sink, check->onBytes, check->nothing);
+    check->stopped = check->env->ExceptionCheck() || !keepGoing;
+    return check->stopped;
+}
+} // namespace
+
 // Writes up to maxTokens after the prompt. The sink's onBytes returns false to stop, which is how a cancelled
 // coroutine ends the run. Returns the number of tokens written, or a negative number on failure.
 JNIEXPORT jint JNICALL
@@ -99,22 +127,19 @@ Java_com_meetlaud_engines_llama_LlamaNative_generate(JNIEnv *env, jobject, jlong
     int status = 0;
     bool stopped = false;
     // The prompt goes in by batches no larger than n_batch. A long prompt takes minutes on a slow phone, and the model
-    // stays taken until it ends, so the sink is asked between batches, with no bytes, whether to go on.
+    // stays taken until it ends, so the sink is asked during each batch, with no bytes, whether to go on.
     jbyteArray nothing = env->NewByteArray(0);
+    StopCheck check{env, sink, onBytes, nothing, std::chrono::steady_clock::now()};
+    llama_set_abort_callback(ctx, should_stop, &check);
     for (size_t start = 0; start < prompt.size(); start += params.n_batch) {
         const auto count = static_cast<int32_t>(std::min<size_t>(params.n_batch, prompt.size() - start));
         if (llama_decode(ctx, llama_batch_get_one(prompt.data() + start, count)) != 0) {
-            status = -3;
+            if (check.stopped) stopped = true; else status = -3;
             break;
         }
-        if (start + params.n_batch < prompt.size()) {
-            const jboolean keepGoing = env->CallBooleanMethod(sink, onBytes, nothing);
-            if (env->ExceptionCheck() || !keepGoing) {
-                stopped = true;
-                break;
-            }
-        }
     }
+    // Generation asks the sink with every token already: the check stops here.
+    llama_set_abort_callback(ctx, nullptr, nullptr);
     env->DeleteLocalRef(nothing);
     char piece[256];
     while (status == 0 && !stopped && written < maxTokens) {

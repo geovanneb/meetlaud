@@ -54,8 +54,8 @@ val JobProgress.steps: List<ProcessStep>
 @Composable
 fun ProgressBadge(progress: JobProgress, modifier: Modifier = Modifier) {
     when (progress.phase) {
-        JobProgress.Phase.TRANSCRIBING -> StatusBadge(progress.statusText, Tone.WORKING, modifier, fraction = progress.fraction)
-        JobProgress.Phase.PREPARING, JobProgress.Phase.SEPARATING_SPEAKERS -> StatusBadge(progress.statusText, Tone.WORKING, modifier)
+        JobProgress.Phase.TRANSCRIBING, JobProgress.Phase.SEPARATING_SPEAKERS -> StatusBadge(progress.statusText, Tone.WORKING, modifier, fraction = progress.fraction)
+        JobProgress.Phase.PREPARING -> StatusBadge(progress.statusText, Tone.WORKING, modifier)
         JobProgress.Phase.QUEUED -> StatusBadge(progress.statusText, Tone.WAITING, modifier, symbol = "hourglass")
         JobProgress.Phase.WAITING_FOR_DEVICE -> StatusBadge(progress.statusText, Tone.ATTENTION, modifier, symbol = "thermometer.medium")
         JobProgress.Phase.WAITING_FOR_POWER -> StatusBadge(progress.statusText, Tone.ATTENTION, modifier, symbol = "bolt.fill")

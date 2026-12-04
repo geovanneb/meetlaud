@@ -342,3 +342,48 @@ struct SummaryTextTests {
         #expect(try JSONDecoder().decode(SummaryTemplate.self, from: data) == template)
     }
 }
+
+/// A long summary on a slow phone shows how long it has run, and how long is left once that can be measured (SP-9).
+struct SummaryProgressTimingTests {
+    private let start = Date(timeIntervalSince1970: 1000)
+
+    @Test func `a phase keeps its start, and the summary keeps its own`() {
+        let reading = SummaryProgress(phase: .reading, fraction: 0).continuing(from: nil, at: start)
+        let later = SummaryProgress(phase: .reading, fraction: 0.5).continuing(
+            from: reading,
+            at: start.addingTimeInterval(60),
+        )
+        #expect(later.phaseStartedAt == start)
+        let writing = SummaryProgress(phase: .writing, fraction: 0)
+            .continuing(from: later, at: start.addingTimeInterval(120))
+        #expect(writing.startedAt == start)
+        #expect(writing.phaseStartedAt == start.addingTimeInterval(120))
+    }
+
+    @Test func `waiting is not timed`() {
+        let waiting = SummaryProgress(phase: .waiting, fraction: 0.4).continuing(from: nil, at: start)
+        #expect(waiting.startedAt == nil)
+        #expect(waiting.estimatedRemaining(at: start.addingTimeInterval(60)) == nil)
+    }
+
+    @Test func `time left comes from the writing speed, once it can be measured`() {
+        let first = SummaryProgress(phase: .writing, fraction: 0).continuing(from: nil, at: start)
+        let early = SummaryProgress(phase: .writing, fraction: 0.02).continuing(
+            from: first,
+            at: start.addingTimeInterval(30),
+        )
+        #expect(early.estimatedRemaining(at: start.addingTimeInterval(30)) == nil)
+        let half = SummaryProgress(phase: .writing, fraction: 0.5).continuing(
+            from: first,
+            at: start.addingTimeInterval(300),
+        )
+        #expect(half.estimatedRemaining(at: start.addingTimeInterval(300)) == 300)
+        // Reading is followed by writing, so it never promises a time.
+        let reading = SummaryProgress(phase: .reading, fraction: 0).continuing(from: nil, at: start)
+        let more = SummaryProgress(phase: .reading, fraction: 0.5).continuing(
+            from: reading,
+            at: start.addingTimeInterval(60),
+        )
+        #expect(more.estimatedRemaining(at: start.addingTimeInterval(60)) == nil)
+    }
+}

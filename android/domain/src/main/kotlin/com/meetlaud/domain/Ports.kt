@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -42,6 +43,11 @@ data class LanguageSpeed(val modelID: String, val tokensPerSecond: Double, val f
 
 /** Writes text. Every model in the app sits behind this. */
 interface LanguageModelEngine : ModelRunner {
+    /**
+     * Whether it can keep generating with the app in the background. An engine on the CPU can. One on the GPU cannot
+     * on iOS, where Metal work in the background can crash the app (D-047).
+     */
+    val runsInBackground: Boolean get() = false
     fun generate(request: LanguageRequest): Flow<String>
 }
 
@@ -62,8 +68,24 @@ interface AudioCaptureEngine {
 
 /** Turns raw segments into the final audio file. */
 interface AudioAssembler {
-    /** Returns the duration of the file written. Must not delete the segments. */
-    suspend fun assemble(segments: File, into: File): TimeInterval
+    /**
+     * Returns the duration of the file written. Must not delete the segments. `progress` gets the fraction done, from
+     * 0 to 1, from any thread.
+     */
+    suspend fun assemble(segments: File, into: File, progress: (Double) -> Unit = {}): TimeInterval
+
+    /**
+     * Starts encoding while the meeting is still being recorded, one closed segment at a time, so that `assemble`
+     * after Stop has only the last minute left (D-087). The segments stay the source of truth: if this work is lost
+     * or fails, `assemble` encodes everything from them.
+     */
+    suspend fun encodeAhead(segments: File, into: File) {}
+
+    /**
+     * The way out when saving fails again and again (SP-9): the same samples in a WAV file, written in one pass with
+     * no codec, so it cannot hang. Must not delete the segments. `progress` gets the fraction done, from any thread.
+     */
+    suspend fun writeWav(segments: File, to: File, progress: (Double) -> Unit = {})
 }
 
 interface RecordingStore {
@@ -317,6 +339,35 @@ data class RecordingSnapshot(
     /** The system ended the interruption but would not let capture resume on its own. */
     val needsManualResume: Boolean = false,
 )
+
+/**
+ * A recording whose audio is not saved yet: being encoded after Stop or after a crash, or waiting for another try.
+ * On a slow phone, saving a long meeting takes minutes, and it must never look stuck.
+ */
+data class SaveProgress(
+    /** From 0 to 1. */
+    val fraction: Double = 0.0,
+    val startedAt: Instant,
+    /** The last try failed. The segments are kept, and the next try starts over. */
+    val hasFailed: Boolean = false,
+    /** Tries that failed since the app started. */
+    val failures: Int = 0,
+) {
+    /** Saving failed more than once, so trying again alone may never work. The audio is still all there. */
+    val canSaveAsWav: Boolean get() = hasFailed && failures >= FAILURES_BEFORE_WAV
+
+    companion object {
+        /** After this many failed tries, the person can keep the audio as a WAV file instead (SP-9). */
+        const val FAILURES_BEFORE_WAV = 2
+    }
+
+    /** Time left, from the speed of this try so far. The same rule as `JobProgress`: nothing until it can be measured. */
+    fun estimatedRemaining(now: Instant): TimeInterval? {
+        val elapsed = Duration.between(startedAt, now).toMillis() / 1000.0
+        if (hasFailed || fraction < 0.05 || elapsed < 5 || fraction >= 1) return null
+        return elapsed / fraction * (1 - fraction)
+    }
+}
 
 data class AudioInput(val id: String, val name: String)
 

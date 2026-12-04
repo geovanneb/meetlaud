@@ -257,16 +257,51 @@ public final class FakeRecordingFiles: RecordingFiles, @unchecked Sendable {
 public final class FakeAssembler: AudioAssembler, @unchecked Sendable {
     public var duration: TimeInterval
     public var error: (any Error)?
+    /// Reported in order before the result, as the real one reports bytes read.
+    public var steps: [Double] = []
+    /// Called after the steps, before the result, so a test can look at the state while saving.
+    public var whileSaving: (@Sendable () async -> Void)?
+    /// The wait before each step, for a save slow enough to see.
+    public var stepDelay: Duration = .zero
+    /// The folders it was asked to encode ahead, while recording.
+    public private(set) var encodingAhead: [URL] = []
 
     public init(duration: TimeInterval = 12) {
         self.duration = duration
     }
 
-    public func assemble(segments _: URL, into _: URL) async throws -> TimeInterval {
+    public func assemble(
+        segments _: URL,
+        into _: URL,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws -> TimeInterval {
+        for step in steps {
+            if stepDelay > .zero {
+                try? await Task.sleep(for: stepDelay)
+            }
+            progress(step)
+        }
+        await whileSaving?()
         if let error {
             throw error
         }
         return duration
+    }
+
+    public func encodeAhead(segments directory: URL, into _: URL) async {
+        encodingAhead.append(directory)
+    }
+
+    /// The WAV files it was asked to write.
+    public private(set) var wavFiles: [URL] = []
+
+    public func writeWAV(
+        segments _: URL,
+        to file: URL,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws {
+        wavFiles.append(file)
+        progress(1)
     }
 }
 

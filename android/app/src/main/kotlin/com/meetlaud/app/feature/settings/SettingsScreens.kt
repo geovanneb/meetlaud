@@ -146,10 +146,14 @@ fun SettingsScreen() {
                     SettingsRowLabel(L10n.System.themeTitle, symbol = "circle.lefthalf.filled", value = AppTheme.from(theme).title)
                 }
                 // Android keeps each app's language in Settings, and that is the one place it should change.
-                ListRow(Modifier.testTag("settings.language"), divider = false, onClick = {
+                ListRow(Modifier.testTag("settings.language"), onClick = {
                     val intent = if (Build.VERSION.SDK_INT >= 33) Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)) else null
                     intent?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } ?: openAppSettings(context)
                 }) { SettingsRowLabel(L10n.System.language, symbol = "globe") }
+                // The phone's battery manager can end long work with the screen off: its setting lives on the app's page (SP-9).
+                ListRow(Modifier.testTag("settings.battery"), divider = false, onClick = { openAppSettings(context) }) {
+                    SettingsRowLabel(L10n.System.batterySettings, symbol = "bolt.fill")
+                }
             }
             ListSection(L10n.Settings.privacy) {
                 Row(L10n.System.privacyTitle, "lock.shield", AppRoute.Privacy, "privacy")

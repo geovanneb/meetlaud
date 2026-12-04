@@ -19,20 +19,24 @@ public actor RecordingCoordinator {
         static let storageCheckInterval: TimeInterval = 5
         /// Live Activity updates have a budget, and the timer there runs by itself.
         static let activityUpdateInterval: TimeInterval = 30
+        /// Saving progress moves in steps of half a percent: enough to see it move, few enough to cost nothing.
+        static let saveStep = 0.005
     }
 
     private let engine: any AudioCaptureEngine
-    private let store: any RecordingStore
-    private let files: any RecordingFiles
-    private let assembler: any AudioAssembler
+    let store: any RecordingStore
+    let files: any RecordingFiles
+    let assembler: any AudioAssembler
     private let activity: any RecordingActivityPresenter
-    private let now: @Sendable () -> Date
+    /// Keeps the app running while audio is saved: the microphone no longer does once capture stops.
+    let lease: any BackgroundWorkLease
+    let now: @Sendable () -> Date
 
     private var snapshot = RecordingSnapshot() {
         didSet { continuation.yield(snapshot) }
     }
 
-    private var current: Recording?
+    var current: Recording?
     private var pausedAt: Date?
     private var lastStorageCheck: TimeInterval = 0
     private var lastActivityUpdate: TimeInterval = 0
@@ -41,12 +45,24 @@ public actor RecordingCoordinator {
     public nonisolated let snapshots: AsyncStream<RecordingSnapshot>
     private let continuation: AsyncStream<RecordingSnapshot>.Continuation
 
+    /// Every recording whose audio is not saved yet: the one saved after Stop, and any a crash or a failure left.
+    var saving: [RecordingID: SaveProgress] = [:] {
+        didSet { savesContinuation.yield(saving) }
+    }
+
+    public nonisolated let saves: AsyncStream<[RecordingID: SaveProgress]>
+    private let savesContinuation: AsyncStream<[RecordingID: SaveProgress]>.Continuation
+    /// Saves that hold the lease. Stop and recovery can overlap, and the lease ends with the last one.
+    var leaseHolders = 0
+    var isRecovering = false
+
     public init(
         engine: any AudioCaptureEngine,
         store: any RecordingStore,
         files: any RecordingFiles,
         assembler: any AudioAssembler,
         activity: any RecordingActivityPresenter,
+        lease: any BackgroundWorkLease,
         now: @escaping @Sendable () -> Date = { Date() },
     ) {
         self.engine = engine
@@ -54,12 +70,18 @@ public actor RecordingCoordinator {
         self.files = files
         self.assembler = assembler
         self.activity = activity
+        self.lease = lease
         self.now = now
         (snapshots, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+        (saves, savesContinuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
     public var currentSnapshot: RecordingSnapshot {
         snapshot
+    }
+
+    public var currentSaves: [RecordingID: SaveProgress] {
+        saving
     }
 
     // MARK: - Capture
@@ -79,6 +101,9 @@ public actor RecordingCoordinator {
             throw error
         }
 
+        if let segments = try? files.segmentsDirectory(for: recording.id) {
+            await assembler.encodeAhead(segments: segments, into: files.audioFile(for: recording.id))
+        }
         current = recording
         lastStorageCheck = 0
         lastActivityUpdate = 0
@@ -126,21 +151,24 @@ public actor RecordingCoordinator {
             snapshot = RecordingSnapshot()
         }
 
+        // Before the microphone stops, since that is what kept the app running until now.
+        await holdLease(title: recording.title)
         do {
             // A failure here leaves the recording in `.capturing` with its segments, for recovery.
             try await engine.stop()
-            recording.duration = try await assembler.assemble(
-                segments: files.segmentsDirectory(for: recording.id),
-                into: files.audioFile(for: recording.id),
-            )
+            try await save(&recording)
             recording.status = .ready
             try await store.update(recording)
             try? files.removeSegments(for: recording.id)
+            saving[recording.id] = nil
         } catch {
+            markFailed(recording.id)
+            await releaseLease()
             await engine.deactivate()
             await activity.end()
             throw error
         }
+        await releaseLease()
 
         await engine.deactivate()
         await activity.end()
@@ -182,36 +210,6 @@ public actor RecordingCoordinator {
 
     public func selectInput(_ input: AudioInput) async throws {
         try await engine.selectInput(input)
-    }
-
-    // MARK: - Recovery
-
-    /// Finishes recordings that a crash left behind. Returns the ones it saved.
-    @discardableResult
-    public func recoverInterrupted() async throws -> [Recording] {
-        var recovered: [Recording] = []
-        for var recording in try await store.recordings(status: .capturing) where recording.id != current?.id {
-            guard files.hasSegments(for: recording.id) else {
-                try await store.delete(recording.id)
-                try? files.removeAll(for: recording.id)
-                continue
-            }
-            do {
-                recording.duration = try await assembler.assemble(
-                    segments: files.segmentsDirectory(for: recording.id),
-                    into: files.audioFile(for: recording.id),
-                )
-            } catch {
-                // Keep the segments. A later launch, or a future version, can try again.
-                continue
-            }
-            recording.status = .ready
-            recording.wasRecovered = true
-            try await store.update(recording)
-            try? files.removeSegments(for: recording.id)
-            recovered.append(recording)
-        }
-        return recovered
     }
 
     // MARK: - Engine events

@@ -80,6 +80,25 @@ struct SpeakerStepTests {
         #expect(await harness.engine.unloads >= 1, "The speech model must be gone before diarization starts")
     }
 
+    @Test func `separating voices shows how far it is`() async throws {
+        let engine = FakeDiarizationEngine(turns: [
+            SpeakerTurn(speaker: "A", start: 0, end: 500, embedding: [1, 0]),
+        ])
+        let (harness, coordinator) = harness(engine: engine, store: FakeSpeakerStore())
+        let id = harness.id
+        await engine.setSteps([0.3, 0.6]) {
+            for _ in 0 ..< 500 where await coordinator.currentProgress[id]?.fraction != 0.6 {
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+            let progress = await coordinator.currentProgress[id]
+            #expect(progress?.phase == .separatingSpeakers && progress?.isMeasurable == true)
+            #expect(progress?.fraction == 0.6)
+        }
+        try await coordinator.enqueue(id, modelID: "m", language: "en")
+        await harness.finished()
+        #expect(await engine.requested == [.automatic])
+    }
+
     @Test func `a diarization failure never costs the transcript`() async throws {
         let engine = FakeDiarizationEngine()
         await engine.setError(CocoaError(.fileReadCorruptFile))

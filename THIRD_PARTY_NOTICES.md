@@ -38,7 +38,7 @@ Models are downloaded by the user from their original sources, except Silero VAD
 | Whisper | [OpenAI](https://huggingface.co/openai/whisper-large-v3-turbo), converted by [Argmax](https://huggingface.co/argmaxinc/whisperkit-coreml) | MIT |
 | Qwen 3.5 | [Qwen](https://huggingface.co/Qwen/Qwen3.5-2B) | Apache-2.0 |
 | Gemma 4 | [Google](https://huggingface.co/google/gemma-4-E2B) | Apache-2.0 |
-| Whisper (Android) | [OpenAI](https://huggingface.co/openai/whisper-small), converted to ggml by [ggerganov](https://huggingface.co/ggerganov/whisper.cpp) | MIT |
+| Whisper (Android: Base, Small, Turbo) | [OpenAI](https://huggingface.co/openai/whisper-small), converted to ggml by [ggerganov](https://huggingface.co/ggerganov/whisper.cpp) | MIT |
 | Qwen 3.5 2B (Android) | [Qwen](https://huggingface.co/Qwen/Qwen3.5-2B), quantized to GGUF by [Unsloth](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) | Apache-2.0 |
 | Qwen3 Embedding 0.6B (Android) | [Qwen](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) | Apache-2.0 |
 | pyannote segmentation 3.0 (Android) | [pyannote](https://huggingface.co/pyannote/segmentation-3.0), exported to ONNX by [ONNX Community](https://huggingface.co/onnx-community/pyannote-segmentation-3.0) | MIT |

@@ -34,7 +34,16 @@ public struct LanguageSpeed: Hashable, Sendable {
 }
 
 public protocol LanguageModelEngine: ModelRunner {
+    /// Whether it can keep generating with the app in the background. An engine on the CPU can. One on the GPU
+    /// cannot on iOS, where Metal work in the background can crash the app (D-047).
+    var runsInBackground: Bool { get }
     func generate(_ request: LanguageRequest) -> AsyncThrowingStream<String, any Error>
+}
+
+public extension LanguageModelEngine {
+    var runsInBackground: Bool {
+        false
+    }
 }
 
 /// What a language model did on this device, for SP-1.

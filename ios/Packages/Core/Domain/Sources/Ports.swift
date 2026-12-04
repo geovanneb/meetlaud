@@ -17,8 +17,35 @@ public protocol AudioCaptureEngine: Sendable {
 
 /// Turns raw segments into the final audio file.
 public protocol AudioAssembler: Sendable {
-    /// Returns the duration of the file written. Must not delete the segments.
-    func assemble(segments directory: URL, into file: URL) async throws -> TimeInterval
+    /// Returns the duration of the file written. Must not delete the segments. `progress` gets the fraction done, from
+    /// 0 to 1, from any thread.
+    func assemble(
+        segments directory: URL,
+        into file: URL,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws -> TimeInterval
+
+    /// Starts encoding while the meeting is still being recorded, one closed segment at a time, so that `assemble`
+    /// after Stop has only the last minute left (D-087). The segments stay the source of truth: if this work is lost
+    /// or fails, `assemble` encodes everything from them.
+    func encodeAhead(segments directory: URL, into file: URL) async
+
+    /// The way out when saving fails again and again (SP-9): the same samples in a WAV file, written in one pass with
+    /// no codec, so it cannot hang. Must not delete the segments. `progress` gets the fraction done, from any thread.
+    func writeWAV(
+        segments directory: URL,
+        to file: URL,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws
+}
+
+public extension AudioAssembler {
+    func encodeAhead(segments _: URL, into _: URL) async {}
+
+    /// For callers with nothing to show while it runs.
+    func assemble(segments directory: URL, into file: URL) async throws -> TimeInterval {
+        try await assemble(segments: directory, into: file, progress: { _ in })
+    }
 }
 
 public protocol RecordingStore: Sendable {

@@ -1,8 +1,10 @@
 package com.meetlaud.app
 
+import com.meetlaud.domain.AudioAssembler
 import com.meetlaud.domain.AudioCaptureEngine
 import com.meetlaud.domain.AudioInput
 import com.meetlaud.domain.CaptureEvent
+import com.meetlaud.domain.TimeInterval
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,7 +29,13 @@ class ShowcaseCaptureEngine : AudioCaptureEngine {
     private var clock: Job? = null
     private var recorded = 0.0
 
-    override suspend fun start(directory: File) = resume()
+    override suspend fun start(directory: File) {
+        // One second of silence where capture writes its segments, so the recording has audio to save, keep, or
+        // recover, as a real one does. Without it, recovery rightly removes the recording as empty.
+        directory.mkdirs()
+        File(directory, com.meetlaud.app.infra.capture.PcmSegmentWriter.name(1)).writeBytes(ByteArray(24_000 * 2))
+        resume()
+    }
 
     override suspend fun pause() {
         clock?.cancel()
@@ -55,4 +63,37 @@ class ShowcaseCaptureEngine : AudioCaptureEngine {
     override suspend fun availableInputs(): List<AudioInput> = emptyList()
 
     override suspend fun selectInput(input: AudioInput) = Unit
+}
+
+/**
+ * Saves nothing, since the showcase records nothing, and reports progress the way a real save does. With `slow`, it
+ * takes a few seconds, so the saving card can be seen and tested, as iOS does with `--slow-save`.
+ */
+class ShowcaseAssembler(private val slow: Boolean) : AudioAssembler {
+    companion object {
+        /**
+         * Every save fails, as on a phone whose encoder keeps failing, so the way out (Save as WAV) can be seen and
+         * tested (SP-9). As iOS's `--failing-save`. Set by the instrumented tests only.
+         */
+        @Volatile var fails = false
+    }
+
+    override suspend fun assemble(segments: File, into: File, progress: (Double) -> Unit): TimeInterval {
+        if (fails) throw java.io.IOException("Showcase save failure")
+        if (slow) {
+            for (step in 1..10) {
+                delay(600)
+                progress(step / 10.0)
+            }
+        }
+        return 12.0
+    }
+
+    /** One second of silence, so the share sheet has a real file to show. */
+    override suspend fun writeWav(segments: File, to: File, progress: (Double) -> Unit) {
+        to.parentFile?.mkdirs()
+        val bytes = 24_000 * 2L
+        to.writeBytes(com.meetlaud.app.infra.capture.WavWriter.header(bytes) + ByteArray(bytes.toInt()))
+        progress(1.0)
+    }
 }

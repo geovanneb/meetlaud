@@ -21,8 +21,9 @@ import java.util.UUID
 
 /**
  * Runs summaries, one at a time, in steps that survive the app closing. A language model needs a lot of memory, so
- * this is the first thing to give way: it stops when the app leaves the foreground and when a recording starts, and
- * picks up from the last saved step (D-047).
+ * this is the first thing to give way: it stops when a recording starts, because recording comes first, and picks up
+ * from the last saved step. Leaving the app stops it only when the engine cannot run in the background. An engine
+ * that can, as llama.cpp on the CPU, holds the lease and goes on with the screen off (D-047).
  */
 class SummaryCoordinator(
     private val store: SummaryStore,
@@ -33,6 +34,8 @@ class SummaryCoordinator(
     private val models: (String) -> Pair<ModelDescriptor, File?>?,
     private val profile: () -> String? = { null },
     private val canRun: suspend () -> Boolean = { true },
+    /** Keeps the app running while an engine that can run in the background writes a summary. */
+    private val lease: BackgroundWorkLease? = null,
 ) {
     object Limits {
         /** Tokens of transcript or notes per request. Leaves room for instructions and the answer. */
@@ -47,7 +50,11 @@ class SummaryCoordinator(
     val updates: StateFlow<Map<UUID, SummaryProgress>> = progressFlow.asStateFlow()
     private var progress: Map<UUID, SummaryProgress>
         get() = progressFlow.value
-        set(value) { progressFlow.value = value }
+        set(value) {
+            progressFlow.value = value
+            reportToLease()
+        }
+    private var leaseFraction: Double? = null
 
     private var worker: Job? = null
     private var running: UUID? = null
@@ -66,7 +73,7 @@ class SummaryCoordinator(
     suspend fun enqueue(id: RecordingID, template: SummaryTemplate, modelID: String, language: String?, now: Instant = Instant.now()): UUID = isolated {
         val summary = Summary(recordingID = id, templateName = template.name, modelID = modelID, language = language, createdAt = now)
         store.save(summary, SummaryJob(summary.id, id, template, modelID, language))
-        progress = progress + (summary.id to SummaryProgress(SummaryProgress.Phase.QUEUED, 0.0))
+        show(summary.id, SummaryProgress(SummaryProgress.Phase.QUEUED, 0.0))
         resumeInside()
         summary.id
     }
@@ -93,6 +100,23 @@ class SummaryCoordinator(
         job.join()
     }
 
+    /** The app left the foreground. An engine that can run in the background goes on, and any other stops. */
+    suspend fun enteredBackground() {
+        if (!engine.runsInBackground) suspend()
+    }
+
+    /**
+     * Shows the running summary's progress where the system shows the lease: Android's notification. Only when the
+     * fraction moves: the live text changes many times a second.
+     */
+    private fun reportToLease() {
+        val lease = lease?.takeIf { engine.runsInBackground } ?: return
+        val fraction = running?.let { progress[it]?.fraction } ?: return
+        if (fraction == leaseFraction) return
+        leaseFraction = fraction
+        scope.launch { lease.update(fraction) }
+    }
+
     /** Starts work if there is any and conditions allow it. Safe to call at any time. */
     fun resume() {
         scope.launch { resumeInside() }
@@ -112,12 +136,16 @@ class SummaryCoordinator(
             val hasWork = runCatching { store.summaryJobs() }.getOrDefault(emptyList()).isNotEmpty()
             // Waiting must stay cancelable: `suspend` waits for this coroutine.
             if (hasWork && canRun() && runCatching { arbiter.acquireCancelable() }.isSuccess) {
+                val lease = lease?.takeIf { engine.runsInBackground }
+                leaseFraction = null
+                lease?.begin("")
                 try {
                     processJobs()
                 } finally {
                     withContext(NonCancellable) {
                         engine.unload()
                         arbiter.release()
+                        lease?.end()
                     }
                 }
             }
@@ -184,9 +212,14 @@ class SummaryCoordinator(
         progress = progress - job.summaryID
     }
 
+    /** The one place progress changes, so every phase keeps its start time and its speed can be measured. */
+    private fun show(id: UUID, next: SummaryProgress) {
+        progress = progress + (id to next.continuing(progress[id], Instant.now()))
+    }
+
     private suspend fun markWaiting() {
         for (job in runCatching { store.summaryJobs() }.getOrDefault(emptyList())) {
-            progress = progress + (job.summaryID to SummaryProgress(SummaryProgress.Phase.WAITING, progress[job.summaryID]?.fraction ?: 0.0))
+            show(job.summaryID, SummaryProgress(SummaryProgress.Phase.WAITING, progress[job.summaryID]?.fraction ?: 0.0))
         }
     }
 
@@ -197,7 +230,7 @@ class SummaryCoordinator(
         val resolved = models(job.modelID) ?: throw TranscriptionException(TranscriptionError.MODEL_NOT_INSTALLED)
         val segments = transcripts.segments(job.recordingID)
         if (segments.isEmpty()) throw NothingToSummarizeException()
-        progress = progress + (job.summaryID to SummaryProgress(SummaryProgress.Phase.READING, progress[job.summaryID]?.fraction ?: 0.0))
+        show(job.summaryID, SummaryProgress(SummaryProgress.Phase.READING, progress[job.summaryID]?.fraction ?: 0.0))
         engine.prepare(resolved.first, resolved.second)
 
         val people = speakers.speakers(job.recordingID)
@@ -225,7 +258,7 @@ class SummaryCoordinator(
             summary = summary.copy(sections = summary.sections + SummarySection(section.title, section.kind, items))
             job = job.copy(nextSection = job.nextSection + 1)
             store.save(summary, job)
-            progress = progress + (job.summaryID to SummaryProgress(SummaryProgress.Phase.WRITING, job.nextSection.toDouble() / total))
+            show(job.summaryID, SummaryProgress(SummaryProgress.Phase.WRITING, job.nextSection.toDouble() / total))
         }
 
         store.complete(summary.copy(isComplete = true))
@@ -257,7 +290,7 @@ class SummaryCoordinator(
             val text = generate(SummaryPrompts.notes(chunks[job.nextChunk], language))
             job = job.copy(notes = job.notes + SummaryParser.notes(text), nextChunk = job.nextChunk + 1)
             store.save(job)
-            progress = progress + (job.summaryID to SummaryProgress(SummaryProgress.Phase.READING, job.nextChunk.toDouble() / chunks.size))
+            show(job.summaryID, SummaryProgress(SummaryProgress.Phase.READING, job.nextChunk.toDouble() / chunks.size))
         }
         // Each stretch is condensed on its own: done all at once, this step lost the first two hours of a long meeting.
         val parts = SummaryParts.split(job.notes, duration).toMutableList()
@@ -294,7 +327,7 @@ class SummaryCoordinator(
             chunks += 1
             // Often enough to read as typing, without redrawing on every token.
             if (live != null && chunks % 6 == 0) {
-                progress = progress + (live.first to SummaryProgress(SummaryProgress.Phase.WRITING, live.second, text.toString()))
+                show(live.first, SummaryProgress(SummaryProgress.Phase.WRITING, live.second, text.toString()))
             }
         }
         // A cancelled stream ends quietly, and a partial answer must not pass for a finished one.

@@ -18,8 +18,25 @@ public actor FakeDiarizationEngine: DiarizationEngine {
 
     public func prepare(model _: ModelDescriptor, folder _: URL?) async throws {}
 
-    public func diarize(file _: URL, speakers: SpeakerCount) async throws -> [SpeakerTurn] {
+    /// Reported in order before the result, as a real engine reports windows done.
+    public var steps: [Double] = []
+
+    /// Called after the steps, before the result, so a test can look at the state while voices are separated.
+    public var whileRunning: (@Sendable () async -> Void)?
+
+    public func setSteps(_ steps: [Double], whileRunning: (@Sendable () async -> Void)? = nil) {
+        self.steps = steps
+        self.whileRunning = whileRunning
+    }
+
+    public func diarize(
+        file _: URL,
+        speakers: SpeakerCount,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws -> [SpeakerTurn] {
         requested.append(speakers)
+        steps.forEach(progress)
+        await whileRunning?()
         if let error {
             throw error
         }
@@ -128,8 +145,11 @@ public actor ScriptedLanguageEngine: LanguageModelEngine {
     public var sectionAnswers: [String] = []
     /// What the next translation requests get. After these, the lines come back unchanged.
     public var translations: [String] = []
+    public nonisolated let runsInBackground: Bool
 
-    public init() {}
+    public init(runsInBackground: Bool = false) {
+        self.runsInBackground = runsInBackground
+    }
 
     public func setFailAfter(_ value: Int?) {
         failAfter = value

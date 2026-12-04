@@ -2,9 +2,10 @@ import Foundation
 
 /// Runs summaries, one at a time, in steps that survive the app closing.
 ///
-/// A language model needs the GPU and a lot of memory, so this is the first thing to give way. It stops when the app
-/// leaves the foreground, because Metal work there can crash the app, and when a recording starts, because recording
-/// comes first. It picks up from the last saved step.
+/// A language model needs a lot of memory, so this is the first thing to give way. It stops when a recording starts,
+/// because recording comes first, and picks up from the last saved step. Leaving the app stops it only when the
+/// engine cannot run in the background, as on the GPU, where Metal work can crash the app. An engine that can, holds
+/// the lease and goes on with the screen off (D-047).
 public actor SummaryCoordinator {
     public enum Limits {
         /// Tokens of transcript or notes per request. Leaves room for instructions and the answer.
@@ -18,21 +19,27 @@ public actor SummaryCoordinator {
     private let store: any SummaryStore
     private let transcripts: any TranscriptStore
     private let speakers: any SpeakerStore
-    private let engine: any LanguageModelEngine
-    private let arbiter: ModelArbiter
-    private let models: ModelResolver
-    private let canRun: @Sendable () async -> Bool
+    let engine: any LanguageModelEngine
+    let arbiter: ModelArbiter
+    let models: ModelResolver
+    let canRun: @Sendable () async -> Bool
     private let profile: @Sendable () -> String?
+    /// Keeps the app running while an engine that can run in the background writes a summary.
+    let lease: (any BackgroundWorkLease)?
+    var leaseFraction: Double?
 
-    private var progress: [UUID: SummaryProgress] = [:] {
-        didSet { continuation.yield(progress) }
+    var progress: [UUID: SummaryProgress] = [:] {
+        didSet {
+            continuation.yield(progress)
+            reportToLease()
+        }
     }
 
     private var worker: Task<Void, Never>?
-    private var running: UUID?
+    var running: UUID?
     /// The worker may hold a job it read just before this was canceled, and saving it would bring it back.
     private var canceled: Set<UUID> = []
-    private var draft: Task<String, any Error>?
+    var draft: Task<String, any Error>?
     /// A resume can arrive while the worker is stopping, and must not get lost.
     private var resumeRequested = false
 
@@ -48,6 +55,7 @@ public actor SummaryCoordinator {
         models: @escaping ModelResolver,
         profile: @escaping @Sendable () -> String? = { nil },
         canRun: @escaping @Sendable () async -> Bool = { true },
+        lease: (any BackgroundWorkLease)? = nil,
     ) {
         self.store = store
         self.transcripts = transcripts
@@ -57,6 +65,7 @@ public actor SummaryCoordinator {
         self.models = models
         self.profile = profile
         self.canRun = canRun
+        self.lease = lease
         (updates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
@@ -80,7 +89,7 @@ public actor SummaryCoordinator {
         try await store.save(summary, job: SummaryJob(
             summaryID: summary.id, recordingID: id, template: template, modelID: modelID, language: language,
         ))
-        progress[summary.id] = SummaryProgress(phase: .queued, fraction: 0)
+        show(summary.id, SummaryProgress(phase: .queued, fraction: 0))
         resume()
         return summary.id
     }
@@ -108,6 +117,12 @@ public actor SummaryCoordinator {
         await worker?.value
     }
 
+    /// The app left the foreground. An engine that can run in the background goes on, and any other stops.
+    public func enteredBackground() async {
+        guard !engine.runsInBackground else { return }
+        await suspend()
+    }
+
     /// Starts work if there is any and conditions allow it. Safe to call at any time.
     public func resume() {
         guard worker == nil else {
@@ -125,9 +140,13 @@ public actor SummaryCoordinator {
         // Waiting must stay cancelable: `suspend` waits for this task, and whoever called it may be a person asking
         // something, or a recording that has to start.
         if hasWork, await canRun(), await (try? arbiter.acquireCancelable()) != nil {
+            let lease = engine.runsInBackground ? lease : nil
+            leaseFraction = nil
+            await lease?.begin(title: "")
             await processJobs()
             await engine.unload()
             await arbiter.release()
+            await lease?.end()
         }
         // Cancellation stops database calls too, and this has to happen anyway.
         await Task { await self.markWaiting() }.value
@@ -184,12 +203,17 @@ public actor SummaryCoordinator {
         progress[job.summaryID] = nil
     }
 
+    /// The one place progress changes, so every phase keeps its start time and its speed can be measured.
+    func show(_ id: UUID, _ next: SummaryProgress) {
+        progress[id] = next.continuing(from: progress[id], at: Date())
+    }
+
     private func markWaiting() async {
         for job in await (try? store.summaryJobs()) ?? [] {
-            progress[job.summaryID] = SummaryProgress(
+            show(job.summaryID, SummaryProgress(
                 phase: .waiting,
                 fraction: progress[job.summaryID]?.fraction ?? 0,
-            )
+            ))
         }
     }
 }
@@ -202,9 +226,9 @@ extension SummaryCoordinator {
         guard let resolved = models(job.modelID) else { throw TranscriptionError.modelNotInstalled }
         let segments = try await transcripts.segments(for: job.recordingID)
         guard !segments.isEmpty else { throw SummaryError.nothingToSummarize }
-        progress[job.summaryID] = SummaryProgress(
+        show(job.summaryID, SummaryProgress(
             phase: .reading, fraction: progress[job.summaryID]?.fraction ?? 0,
-        )
+        ))
         try await engine.prepare(model: resolved.model, folder: resolved.folder)
 
         let people = try await speakers.speakers(for: job.recordingID)
@@ -244,10 +268,10 @@ extension SummaryCoordinator {
             summary.sections.append(SummarySection(title: section.title, kind: section.kind, items: items))
             job.nextSection += 1
             try await store.save(summary, job: job)
-            progress[job.summaryID] = SummaryProgress(
+            show(job.summaryID, SummaryProgress(
                 phase: .writing,
                 fraction: Double(job.nextSection) / Double(total),
-            )
+            ))
         }
 
         summary.isComplete = true
@@ -294,9 +318,9 @@ extension SummaryCoordinator {
             job.notes += SummaryParser.notes(from: text)
             job.nextChunk += 1
             try await store.save(job)
-            progress[job.summaryID] = SummaryProgress(
+            show(job.summaryID, SummaryProgress(
                 phase: .reading, fraction: Double(job.nextChunk) / Double(chunks.count),
-            )
+            ))
         }
         // Long meetings can leave more notes than fit. Each stretch is condensed on its own: done all at once, this
         // step is where a 3-hour summary lost its first two hours.
@@ -337,7 +361,7 @@ extension SummaryCoordinator {
             chunks += 1
             // Often enough to read as typing, without redrawing on every token.
             if let live, chunks % 6 == 0 {
-                progress[live.id] = SummaryProgress(phase: .writing, fraction: live.fraction, partial: text)
+                show(live.id, SummaryProgress(phase: .writing, fraction: live.fraction, partial: text))
             }
         }
         // A canceled stream ends quietly, and a partial answer must not pass for a finished one.
@@ -371,25 +395,5 @@ extension SummaryCoordinator {
         item.text = SpeakerTokens.encode(item.text, speakers: speakers)
         item.owner = item.owner.map { SpeakerTokens.encode($0, speakers: speakers) }
         return item
-    }
-
-    // MARK: - Template drafts
-
-    /// Turns a description into a template that a person can edit.
-    public func draftTemplate(description: String, modelID: String, language: String?) async throws -> SummaryTemplate {
-        guard await canRun(), let resolved = models(modelID) else { throw TemplateError.invalid }
-        await suspend()
-        await arbiter.acquire()
-        let task = Task { [self] in
-            try await engine.prepare(model: resolved.model, folder: resolved.folder)
-            return try await generate(SummaryPrompts.templateDraft(description: description, language: language))
-        }
-        draft = task
-        let result = await task.result
-        draft = nil
-        await engine.unload()
-        await arbiter.release()
-        resume()
-        return try TemplateCodec.parseDraft(result.get())
     }
 }
