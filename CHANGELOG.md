@@ -4,6 +4,8 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
 ### Android
 - Meetlaud is on [Google Play](https://play.google.com/store/apps/details?id=com.meetlaud.app). The README in all four languages links to it with the Google Play badge.
 
