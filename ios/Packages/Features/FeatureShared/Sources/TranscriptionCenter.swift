@@ -71,8 +71,16 @@ public final class TranscriptionCenter {
     }
 
     /// Separates voices again, with the number of people the person knows spoke.
-    public func redetectSpeakers(_ id: RecordingID, count: SpeakerCount) async {
-        try? await coordinator.redetectSpeakers(id, count: count)
+    /// False when the voices could not be separated, so the screen can say so. Stopping on purpose is no failure.
+    public func redetectSpeakers(_ id: RecordingID, count: SpeakerCount) async -> Bool {
+        do {
+            try await coordinator.redetectSpeakers(id, count: count)
+            return true
+        } catch is CancellationError {
+            return true
+        } catch {
+            return false
+        }
     }
 
     public func cancel(_ id: RecordingID) async {

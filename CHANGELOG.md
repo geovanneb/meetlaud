@@ -4,6 +4,10 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+- iOS: a meeting with no speakers now shows its speakers card again, with a button to separate the voices. The card checked for the voice model in a task that only ran when the card was already showing, so after separation failed once, there was no way to try again.
+- A meeting where voices were never separated says so ("Voices not separated"), instead of "One voice found". When separating them again fails, the card says so and offers to try again, on both platforms. Both failures used to show nothing.
+
 ## [1.1.0] - 2026-12-04
 
 ### Android

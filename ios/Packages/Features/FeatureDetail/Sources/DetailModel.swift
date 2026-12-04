@@ -20,6 +20,10 @@ public final class DetailModel {
     public private(set) var activeSegmentID: UUID?
     public private(set) var speakers: [Speaker] = []
     public private(set) var hasAudio = true
+    /// A speaker model is installed, so voices can be separated, or separated again.
+    public private(set) var hasSpeakerModel = false
+    /// The last try to separate voices again failed, so the card says so instead of showing nothing.
+    public private(set) var speakersFailed = false
     public internal(set) var summaries: [Summary] = []
     public var selectedSummaryID: UUID?
 
@@ -112,6 +116,7 @@ public final class DetailModel {
         activeSegmentIndex = nil
         updateActiveSegment()
         speakers = await (try? speakerStore.speakers(for: id)) ?? []
+        hasSpeakerModel = await center.canSeparateSpeakers()
     }
 
     func speaker(of segment: TranscriptSegment) -> Speaker? {
@@ -212,12 +217,9 @@ public final class DetailModel {
         await refreshTranscript()
     }
 
-    func canSeparateSpeakers() async -> Bool {
-        await center.canSeparateSpeakers()
-    }
-
     func redetectSpeakers(_ count: SpeakerCount) async {
-        await center.redetectSpeakers(id, count: count)
+        speakersFailed = false
+        speakersFailed = await !center.redetectSpeakers(id, count: count)
         await refreshTranscript()
     }
 
