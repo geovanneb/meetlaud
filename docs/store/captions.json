@@ -42,6 +42,24 @@
         "Nothing leaves your phone",
         "No account and no cloud. The code is open for anyone to check."
       ]
+    },
+    "ios": {
+      "01-home": [
+        "Your meetings, remembered.",
+        "Record, transcribe, and summarize. All on your {device}."
+      ],
+      "06-models": [
+        "The AI runs on your {device}",
+        "Pick the model for each job. Once downloaded, it works in airplane mode."
+      ],
+      "08-network": [
+        "Nothing leaves your {device}",
+        "No account and no cloud. The code is open for anyone to check."
+      ],
+      "feature": [
+        "Your meetings, remembered.",
+        "Record, transcribe, and summarize. All on your {device}."
+      ]
     }
   },
   "ja-JP": {
@@ -86,6 +104,24 @@
       "08-network": [
         "データは外に出ません",
         "アカウントもクラウドも不要。コードは誰でも確認できます。"
+      ]
+    },
+    "ios": {
+      "01-home": [
+        "会議の記憶は、{device}の中に。",
+        "録音も文字起こしも要約も、すべて端末内で。"
+      ],
+      "06-models": [
+        "AIは{device}の中で動く",
+        "用途ごとにモデルを選択。ダウンロード後は機内モードでも使えます。"
+      ],
+      "08-network": [
+        "データは{device}の外に出ません",
+        "アカウントもクラウドも不要。コードは誰でも確認できます。"
+      ],
+      "feature": [
+        "会議の記憶は、{device}の中に。",
+        "録音も文字起こしも要約も、すべて端末内で。"
       ]
     }
   },
@@ -132,6 +168,24 @@
         "Nada sai do seu celular",
         "Sem conta e sem nuvem. O código é aberto para quem quiser conferir."
       ]
+    },
+    "ios": {
+      "01-home": [
+        "Suas reuniões, sempre à mão.",
+        "Grave, transcreva e resuma. Tudo no seu {device}."
+      ],
+      "06-models": [
+        "A IA roda no seu {device}",
+        "Escolha o modelo de cada tarefa. Depois de baixado, funciona até no modo avião."
+      ],
+      "08-network": [
+        "Nada sai do seu {device}",
+        "Sem conta e sem nuvem. O código é aberto para quem quiser conferir."
+      ],
+      "feature": [
+        "Suas reuniões, sempre à mão.",
+        "Grave, transcreva e resuma. Tudo no seu {device}."
+      ]
     }
   },
   "es-419": {
@@ -176,6 +230,24 @@
       "08-network": [
         "Nada sale de tu teléfono",
         "Sin cuenta y sin nube. El código es abierto para que cualquiera lo revise."
+      ]
+    },
+    "ios": {
+      "01-home": [
+        "Tus reuniones, siempre a mano.",
+        "Graba, transcribe y resume. Todo en tu {device}."
+      ],
+      "06-models": [
+        "La IA funciona en tu {device}",
+        "Elige el modelo para cada tarea. Una vez descargado, funciona en modo avión."
+      ],
+      "08-network": [
+        "Nada sale de tu {device}",
+        "Sin cuenta y sin nube. El código es abierto para que cualquiera lo revise."
+      ],
+      "feature": [
+        "Tus reuniones, siempre a mano.",
+        "Graba, transcribe y resume. Todo en tu {device}."
       ]
     }
   }

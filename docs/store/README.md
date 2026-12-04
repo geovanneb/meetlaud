@@ -129,3 +129,53 @@ processing. A download is data transfer, so it should use data sync there too.
 
 Personal developer accounts created after November 13, 2023 need a closed test with at least 12 testers for 14 days
 before they can publish to production. Accounts created earlier, and organization accounts, do not.
+
+# App Store listing
+
+The listing text lives in [`fastlane/metadata/ios`](../../fastlane/metadata/ios) and the pictures in
+`fastlane/screenshots/ios`, in the layout fastlane `deliver` reads (pass `--metadata_path` and `--screenshots_path`):
+
+```
+fastlane/metadata/ios/<locale>/
+  name.txt              30 characters at most
+  subtitle.txt          30 at most
+  promotional_text.txt  170 at most, can change without a review
+  description.txt       4000 at most
+  keywords.txt          100 at most, comma-separated, without the words already in the name
+  support_url.txt, marketing_url.txt, privacy_url.txt
+fastlane/screenshots/ios/<locale>/
+  iphone-N.jpg          1206 x 2622, the 6.3-inch iPhone size App Store Connect requires
+  ipad-N.jpg            2752 x 2064, the 13-inch iPad size, in landscape
+```
+
+Locales: `en-US` (the primary language), `ja`, `pt-BR`, and `es-MX`. Add Spanish (Spain) in App Store Connect as a
+copy of `es-MX` if Spain should get Spanish too.
+
+The text follows the Play listing, with the iPhone's own features (Face ID, Reminders, Live Activity, widgets). Apple
+rejects a listing that names other platforms, so it never mentions Android or Google Play.
+
+## Making the pictures again
+
+1. `Tools/store-screenshots-ios build/store-ios/iphone iphone` and `Tools/store-screenshots-ios build/store-ios/ipad
+   ipad` take the screens in the four languages on the iPhone 17 Pro Max and iPad Pro 13-inch simulators. They launch
+   the app with `--showcase --store`: the fictional library in each language, the real model catalog shown as
+   installed, and a finished chat with its sources. Nothing is downloaded.
+2. `Tools/store-art --device iphone build/store-ios/iphone fastlane/screenshots/ios` and the same with `--device ipad`
+   add the captions, from the `ios` part of [captions.json](captions.json) where they name the device.
+
+## App Store Connect answers
+
+| Field | Answer |
+|---|---|
+| Bundle ID | com.meetlaud.app |
+| SKU | meetlaud-ios |
+| Primary category | Productivity. Secondary: Business |
+| Price | Free, every country |
+| Age rating | 4+: no to every question. "Unrestricted web access": no. AI-generated content, if asked: yes, made on the device from the person's own recordings |
+| App Privacy | **Data Not Collected.** Same reasons as Play's Data safety above: everything is processed on the device, and there is no server |
+| Encryption | `ITSAppUsesNonExemptEncryption` is false in Info.plist: HTTPS downloads and the export's password protection use the system's encryption only |
+| Sign-in for review | Not required: there is no account |
+| Marketing URL | https://www.novaapps.com.br, in every language. The support URL is the GitHub repository |
+| App Review contact | contact@novaapps.com.br, with the developer's name and phone |
+| Review notes | No account or server. The first launch offers to download the AI models (about 2 GB, Wi-Fi recommended). Recording and transcription work right after; summaries and Ask need a device with about 8 GB of memory |
+| Copyright | 2026 Meetlaud contributors |

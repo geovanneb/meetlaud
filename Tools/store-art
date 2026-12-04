@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Turns the store screenshots into the Google Play pictures: one 1080x1920 picture per screen with a caption, and the
-1024x500 feature graphic, in every language of docs/store/captions.json.
+"""Turns the store screenshots into store pictures: one picture per screen with a caption, in every language of
+docs/store/captions.json. For Google Play, also the 1024x500 feature graphic.
 
-Usage: Tools/store-art <screenshots dir> <out dir> [locale,locale...]
+Usage: Tools/store-art [--device android|iphone|ipad] <screenshots dir> <out dir> [locale,locale...]
 
-<screenshots dir> is what Tools/store-screenshots wrote: <locale>/*.png and <locale>/regions.json. Each picture is an
-HTML page rendered by Chrome in headless mode, so the type is real type, in each language's own font. Output, in the
-layout Play tools and F-Droid read: <out>/<locale>/images/phoneScreenshots/N.jpg and featureGraphic.jpg.
+<screenshots dir> is what Tools/store-screenshots (Android) or Tools/store-screenshots-ios wrote: <locale>/*.png and
+<locale>/regions.json. Each picture is an HTML page rendered by Chrome in headless mode, so the type is real type, in
+each language's own font. Output:
+
+- android (default), in the layout Play tools and F-Droid read: <out>/<locale>/images/phoneScreenshots/N.jpg (1080 x
+  1920) and featureGraphic.jpg.
+- iphone and ipad, in the layout fastlane deliver reads, with App Store Connect's locale names:
+  <out>/<locale>/iphone-N.jpg (1206 x 2622, the 6.3-inch display App Store Connect requires) or ipad-N.jpg
+  (2752 x 2064, the 13-inch display, in landscape).
 """
 import html
 import json
@@ -19,6 +25,21 @@ import tempfile
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# Each device's picture is laid out `canvas` CSS pixels wide, 1080 for phones, so the captions keep one size
+# everywhere, and rendered at the scale its store asks for. The frame's top sits lower on the screens with badges, and
+# an enlarged part never starts above `callout_top`.
+DEVICES = {
+    "android": {"size": (1080, 1920), "canvas": 1080, "frame": 724, "top": 404, "badge_top": 480, "bezel": 14,
+                "radius": 76, "callout_top": 680, "name": "phone"},
+    # The iPhone is taller than the picture's width allows to cut off, so it shows whole.
+    "iphone": {"size": (1206, 2622), "canvas": 1080, "frame": 840, "top": 450, "badge_top": 500, "bezel": 16,
+               "radius": 118, "callout_top": 680, "name": "iPhone"},
+    # The iPad in landscape, where its sidebar, list, and meeting all have room.
+    "ipad": {"size": (2752, 2064), "canvas": 1440, "frame": 1100, "top": 320, "badge_top": 360, "bezel": 20,
+             "radius": 48, "callout_top": 400, "name": "iPad"},
+}
+# App Store Connect's names for the locales the captions use.
+APP_STORE_LOCALES = {"en-US": "en-US", "ja-JP": "ja", "pt-BR": "pt-BR", "es-419": "es-MX"}
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 # Play shows the first three before anyone scrolls: what it is, then the two things people come for.
 ORDER = ["01-home", "03-summary", "02-transcript", "04-ask", "05-recording", "06-models", "07-templates", "08-network"]
@@ -39,9 +60,9 @@ STYLE = """
 html, body { width: %(w)dpx; height: %(h)dpx; overflow: hidden; }
 body { font-family: %(font)s; color: var(--ink); -webkit-font-smoothing: antialiased;
        background: radial-gradient(120%% 70%% at 50%% 0%%, %(tint)s 0%%, %(base)s 70%%); position: relative; }
-.phone { position: absolute; background: #0B0B0C; border-radius: 76px; padding: 14px;
+.phone { position: absolute; background: #0B0B0C; border-radius: %(radius)dpx; padding: %(bezel)dpx;
          box-shadow: 0 40px 90px rgba(20, 22, 40, .22), 0 6px 18px rgba(20, 22, 40, .12); }
-.phone img { display: block; width: 100%%; border-radius: 62px; }
+.phone img { display: block; width: 100%%; border-radius: %(inner)dpx; }
 h1, p { text-wrap: balance; }
 :lang(ja) h1, :lang(ja) p { word-break: auto-phrase; }
 .callout { position: absolute; background-repeat: no-repeat; background-color: #fff; border-radius: 30px;
@@ -49,9 +70,10 @@ h1, p { text-wrap: balance; }
 """
 
 
-def page(width, height, locale, tint, body):
+def page(width, height, locale, tint, body, device=DEVICES["android"]):
     font = "'Noto Sans JP', sans-serif" if locale.startswith("ja") else "'Inter', 'Noto Sans JP', sans-serif"
-    style = STYLE % {"w": width, "h": height, "font": font, "tint": tint[0], "base": tint[1]}
+    style = STYLE % {"w": width, "h": height, "font": font, "tint": tint[0], "base": tint[1],
+                     "radius": device["radius"], "bezel": device["bezel"], "inner": device["radius"] - device["bezel"]}
     return f"""<!doctype html><html lang="{locale}"><head><meta charset="utf-8">
 <link rel="stylesheet" href="{FONTS}"><style>{style}</style></head><body>{body}
 <script>
@@ -86,13 +108,14 @@ def callout(region, shot_size, left, top, width):
     ), height
 
 
-def scene(locale, name, captions, regions, shot_size):
+def scene(locale, name, captions, regions, shot_size, device=DEVICES["android"], height=1920):
     title, subtitle = captions["scenes"][name]
     badges = name in ("01-home", "08-network")
-    # The phone runs off the bottom edge: the last strip of any screen is the gesture bar.
-    phone_top, phone_width = (480 if badges else 404), 724
-    scale = (phone_width - 28) / shot_size[0]
-    left = (1080 - phone_width) / 2
+    # On Android the phone runs off the bottom edge: the last strip of any screen is the gesture bar.
+    phone_top, phone_width = (device["badge_top"] if badges else device["top"]), device["frame"]
+    scale = (phone_width - 2 * device["bezel"]) / shot_size[0]
+    canvas = device["canvas"]
+    left = (canvas - phone_width) / 2
     pills = ""
     if badges:
         pills = '<div style="margin-top:30px;">' + "".join(
@@ -115,10 +138,10 @@ def scene(locale, name, captions, regions, shot_size):
         region = regions[key]
         # A little larger than on the phone, to read, but close to the real size, so it still looks like the app.
         width = min(940, (region[2] - region[0]) * 0.9)
-        card, height = callout(region, shot_size, (1080 - width) / 2, 0, width)
+        card, card_height = callout(region, shot_size, (canvas - width) / 2, 0, width)
         # Level with the part of the screen it enlarges, inside the picture.
-        center = phone_top + 14 + (region[1] + region[3]) / 2 * scale
-        top = max(680, min(center - height / 2, 1860 - height))
+        center = phone_top + device["bezel"] + (region[1] + region[3]) / 2 * scale
+        top = max(device["callout_top"], min(center - card_height / 2, height - 60 - card_height))
         body += card.replace("top:0px", f"top:{top:.0f}px")
     return body
 
@@ -145,45 +168,83 @@ def feature(locale, captions):
 """
 
 
-def render(folder, document, width, height, out):
+def render(folder, document, width, height, out, size=None):
+    """Renders the page, `width` x `height` CSS pixels, into a picture of `size` pixels (the same by default)."""
+    size = size or (width, height)
+    factor = size[0] / width
     (folder / "page.html").write_text(document, encoding="utf-8")
     png = folder / "render.png"
     subprocess.run(
-        [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1",
+        [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", f"--force-device-scale-factor={factor}",
          "--allow-file-access-from-files", f"--window-size={width},{height}", "--virtual-time-budget=8000",
          f"--screenshot={png}", (folder / "page.html").as_uri()],
         check=True, capture_output=True,
     )
     image = Image.open(png).convert("RGB")
-    assert image.size == (width, height), image.size
+    if image.size != size:
+        # The scale factor rounds the last row or column: a pixel at most.
+        assert abs(image.size[0] - size[0]) <= 2 and abs(image.size[1] - size[1]) <= 2, image.size
+        image = image.resize(size, Image.LANCZOS)
     out.parent.mkdir(parents=True, exist_ok=True)
     # Play takes JPEG or 24-bit PNG without alpha, up to 8 MB. JPEG keeps the repository small.
     image.save(out, "JPEG", quality=92, optimize=True, progressive=True)
 
 
+def clean_copy(source, target):
+    """Copies a screenshot without its metadata and returns its size. The simulator tags an iPad picture with an EXIF
+    orientation, which the browser would apply on top of the pixels already turned."""
+    image = Image.open(source)
+    image.copy().save(target, format="PNG")
+    return image.size
+
+
+def ios_captions(text, device):
+    """The captions with the device's name where the Android ones say "phone"."""
+    scenes = dict(text["scenes"])
+    for name, lines in text.get("ios", {}).items():
+        if name in scenes:
+            scenes[name] = [line.replace("{device}", device["name"]) for line in lines]
+    return {**text, "scenes": scenes}
+
+
 def main():
-    shots, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+    args = sys.argv[1:]
+    kind = "android"
+    if args[:1] == ["--device"]:
+        kind, args = args[1], args[2:]
+    device = DEVICES[kind]
+    shots, out = pathlib.Path(args[0]), pathlib.Path(args[1])
     captions = json.loads((ROOT / "docs/store/captions.json").read_text(encoding="utf-8"))
-    only = sys.argv[3].split(",") if len(sys.argv) > 3 else list(captions)
+    only = args[2].split(",") if len(args) > 2 else list(captions)
+    # Laid out `canvas` CSS pixels wide, as tall as the picture's proportions make it.
+    canvas = device["canvas"]
+    height = round(canvas * device["size"][1] / device["size"][0])
     for locale, text in captions.items():
         if locale not in only:
             continue
         folder = shots / locale
         regions_file = folder / "regions.json"
         regions = json.loads(regions_file.read_text()) if regions_file.exists() else {}
-        target = out / locale / "images"
+        if kind != "android":
+            text = ios_captions(text, device)
         with tempfile.TemporaryDirectory() as temp:
             work = pathlib.Path(temp)
             for index, name in enumerate(ORDER, start=1):
-                shutil.copy(folder / f"{name}.png", work / "shot.png")
-                size = Image.open(work / "shot.png").size
-                document = page(1080, 1920, locale, TINTS[name], scene(locale, name, text, regions, size))
-                render(work, document, 1080, 1920, target / "phoneScreenshots" / f"{index}.jpg")
-            shutil.copy(folder / "03-summary.png", work / "shot-left.png")
-            shutil.copy(folder / "04-ask.png", work / "shot-right.png")
-            render(work, page(1024, 500, locale, ("#EEF2FF", "#FAFBFD"), feature(locale, text)), 1024, 500,
-                   target / "featureGraphic.jpg")
-        print(f"store-art: {locale}: {len(ORDER)} screenshots and the feature graphic")
+                size = clean_copy(folder / f"{name}.png", work / "shot.png")
+                body = scene(locale, name, text, regions, size, device, height)
+                document = page(canvas, height, locale, TINTS[name], body, device)
+                if kind == "android":
+                    target = out / locale / "images" / "phoneScreenshots" / f"{index}.jpg"
+                else:
+                    target = out / APP_STORE_LOCALES[locale] / f"{kind}-{index}.jpg"
+                render(work, document, canvas, height, target, device["size"])
+            if kind == "android":
+                shutil.copy(folder / "03-summary.png", work / "shot-left.png")
+                shutil.copy(folder / "04-ask.png", work / "shot-right.png")
+                render(work, page(1024, 500, locale, ("#EEF2FF", "#FAFBFD"), feature(locale, text)), 1024, 500,
+                       out / locale / "images" / "featureGraphic.jpg")
+        extra = " and the feature graphic" if kind == "android" else ""
+        print(f"store-art: {kind} {locale}: {len(ORDER)} screenshots{extra}")
 
 
 if __name__ == "__main__":

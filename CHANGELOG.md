@@ -4,6 +4,9 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### iPhone and iPad
+- The App Store listing in English, Japanese, Portuguese, and Spanish: its text in `fastlane/metadata/ios`, and screenshots of the fictional showcase on iPhone and iPad (landscape) with the same captions as Google Play. `Tools/store-screenshots-ios` takes them and `Tools/store-art --device iphone|ipad` frames them.
+
 ### Fixed
 - iOS: a meeting with no speakers now shows its speakers card again, with a button to separate the voices. The card checked for the voice model in a task that only ran when the card was already showing, so after separation failed once, there was no way to try again.
 - A meeting where voices were never separated says so ("Voices not separated"), instead of "One voice found". When separating them again fails, the card says so and offers to try again, on both platforms. Both failures used to show nothing.

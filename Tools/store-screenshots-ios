@@ -1,0 +1,57 @@
+#!/bin/sh
+# Takes the App Store screenshots on an iOS simulator, in every language of the app. The counterpart of
+# Tools/store-screenshots (Android): the same eight screens and names, for Tools/store-art.
+#
+# Usage: Tools/store-screenshots-ios <out dir> <iphone|ipad> [locales]
+#
+# iPhone shots come from the 6.9-inch iPhone (1320 x 2868, portrait) and iPad shots from the 13-inch iPad (2752 x 2064,
+# landscape), the sizes App Store Connect asks for first and scales down for smaller devices. Output: <out>/<locale>/*.png.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$1"; out=$(cd "$1" && pwd)
+case $2 in
+    iphone) simulator="iPhone 17 Pro Max" ;;
+    ipad) simulator="iPad Pro 13-inch (M5)" ;;
+    *) echo "store-screenshots-ios: iphone or ipad" >&2; exit 1 ;;
+esac
+locales=${3:-"en-US ja-JP pt-BR es-419"}
+derived="$root/ios/build/store"
+destination="platform=iOS Simulator,name=$simulator"
+
+xcrun simctl boot "$simulator" 2>/dev/null || true
+xcrun simctl bootstatus "$simulator" -b > /dev/null
+xcrun simctl ui "$simulator" appearance light
+# A clean status bar: full battery and signal, Wi-Fi, a fixed time.
+status_bar() {
+    xcrun simctl status_bar "$simulator" override --time "9:41" --batteryState discharging --batteryLevel 100 \
+        --wifiBars 3 --cellularMode active --cellularBars 4 --dataNetwork wifi --operatorName ""
+}
+status_bar
+
+(cd "$root/ios" && xcodegen generate --quiet && xcodebuild -project Meetlaud.xcodeproj -scheme Meetlaud \
+    -destination "$destination" -derivedDataPath "$derived" -quiet build-for-testing)
+
+for locale in $locales; do
+    case $locale in
+        ja*) language=ja; region=ja_JP ;; pt*) language=pt-BR; region=pt_BR ;;
+        es*) language=es; region=es_MX ;; *) language=en; region=en_US ;;
+    esac
+    # Again before each run: a simulator that just booted, or a new app launch, can drop the override.
+    status_bar
+    sleep 3
+    rm -rf "${out:?}/$locale"
+    mkdir -p "$out/$locale"
+    TEST_RUNNER_STORE_DIR="$out/$locale" TEST_RUNNER_STORE_LANGUAGE=$language TEST_RUNNER_STORE_LOCALE=$region \
+        xcodebuild -project "$root/ios/Meetlaud.xcodeproj" -scheme Meetlaud -destination "$destination" \
+        -derivedDataPath "$derived" -quiet test-without-building \
+        -only-testing:MeetlaudUITests/StoreScreenshotTests
+    # The simulator saves the screen as the iPad holds it natively, in portrait: turned back to landscape here. The
+    # regions are measured in landscape already.
+    if [ "$2" = ipad ]; then
+        for shot in "$out/$locale"/*.png; do sips -r 270 "$shot" > /dev/null; done
+    fi
+    count=$(find "$out/$locale" -name '*.png' | wc -l | tr -d ' ')
+    echo "store-screenshots-ios: $2 $locale: $count screenshots"
+done
+
+xcrun simctl status_bar "$simulator" clear

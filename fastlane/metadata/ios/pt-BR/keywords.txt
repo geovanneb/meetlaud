@@ -1,0 +1,1 @@
+transcrever,gravador,gravar,voz,ata,reunião,offline,privado,whisper,aula,entrevista,notas,áudio
