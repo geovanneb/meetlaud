@@ -12,7 +12,6 @@ struct SpeakerShareSection: View {
     @State private var selected: Speaker?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isChoosingCount = false
-    @State private var hasSpeakerModel = false
 
     private var stats: [SpeakerStat] {
         SpeakerStats.compute(speakers: model.speakers, segments: model.segments)
@@ -43,7 +42,8 @@ struct SpeakerShareSection: View {
                 // again: a phone on a table can hear four people and report one (SP-3).
                 shares(stats)
             } else if canRedetect {
-                oneVoice
+                // No voices at all is not "one voice": separation never ran, or failed, and says so.
+                oneVoice(stats.isEmpty)
             }
         }
         .padding(.horizontal, Spacing.medium)
@@ -64,14 +64,13 @@ struct SpeakerShareSection: View {
         } message: {
             Text(L10n.Detail.speakersRedetectNote)
         }
-        .task(id: model.segments.count) {
-            hasSpeakerModel = await model.canSeparateSpeakers()
-        }
     }
 
-    /// Only for a finished transcript, with a speaker model, and when nothing is running on this meeting.
+    /// Only for a finished transcript, with a speaker model, and when nothing is running on this meeting. The model
+    /// comes from `DetailModel`: a `.task` here never ran when the card was empty, so the card stayed empty.
     private var canRedetect: Bool {
-        hasSpeakerModel && model.transcript?.isComplete == true && !model.segments.isEmpty && model.progress == nil
+        let isFinished = model.transcript?.isComplete == true && !model.segments.isEmpty
+        return model.hasSpeakerModel && isFinished && model.progress == nil
     }
 
     private func shares(_ stats: [SpeakerStat]) -> some View {
@@ -83,7 +82,7 @@ struct SpeakerShareSection: View {
                     }
                 }
                 if canRedetect {
-                    redetectButton
+                    redetectButton()
                 }
             }
             .padding(.top, Spacing.small)
@@ -102,16 +101,16 @@ struct SpeakerShareSection: View {
         .accessibilityIdentifier("summary.speakers")
     }
 
-    private var oneVoice: some View {
+    private func oneVoice(_ none: Bool) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Spacing.compact) {
-                oneVoiceText
+                oneVoiceText(none)
                 Spacer(minLength: Spacing.small)
-                redetectButton
+                redetectButton(none)
             }
             VStack(alignment: .leading, spacing: Spacing.compact) {
-                oneVoiceText
-                redetectButton
+                oneVoiceText(none)
+                redetectButton(none)
             }
         }
         .dsCard()
@@ -119,19 +118,26 @@ struct SpeakerShareSection: View {
         .accessibilityIdentifier("summary.speakersOne")
     }
 
-    private var oneVoiceText: some View {
-        VStack(alignment: .leading, spacing: Spacing.xSmall) {
-            Label(L10n.Detail.speakersOne, systemImage: "person.wave.2")
+    private func oneVoiceText(_ none: Bool) -> some View {
+        let title = model.speakersFailed ? L10n.Detail.speakersFailed
+            : none ? L10n.Detail.speakersNone : L10n.Detail.speakersOne
+        let note = model.speakersFailed ? L10n.Detail.speakersFailedNote
+            : none ? L10n.Detail.speakersNoneNote : L10n.Detail.speakersWrong
+        return VStack(alignment: .leading, spacing: Spacing.xSmall) {
+            Label(title, systemImage: model.speakersFailed ? "exclamationmark.triangle.fill" : "person.wave.2")
                 .font(.dsHeading)
                 .foregroundStyle(Color.dsPrimaryText)
-            Text(L10n.Detail.speakersWrong)
+            Text(note)
                 .font(.dsMeta)
                 .foregroundStyle(Color.dsSecondaryText)
         }
     }
 
-    private var redetectButton: some View {
-        Button(L10n.Detail.speakersRedetect, systemImage: "arrow.triangle.2.circlepath") {
+    private func redetectButton(_ none: Bool = false) -> some View {
+        Button(
+            none ? L10n.Detail.speakersSeparate : L10n.Detail.speakersRedetect,
+            systemImage: "arrow.triangle.2.circlepath",
+        ) {
             isChoosingCount = true
         }
         .secondaryAction(.regular)

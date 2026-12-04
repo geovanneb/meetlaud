@@ -342,12 +342,10 @@ private fun SpeakerShareSection(model: DetailModel) {
     var isExpanded by rememberPreference("summary.speakersExpanded", false)
     var selected by remember { mutableStateOf<Speaker?>(null) }
     var isChoosingCount by remember { mutableStateOf(false) }
-    var hasSpeakerModel by remember { mutableStateOf(false) }
-    LaunchedEffect(model.segments.size) { hasSpeakerModel = model.canSeparateSpeakers() }
     val stats = SpeakerStats.compute(model.speakers, model.segments)
-    val canRedetect = hasSpeakerModel && model.transcript?.isComplete == true && model.segments.isNotEmpty() && model.progress == null
-    val redetect = @Composable {
-        SecondaryAction(L10n.Detail.speakersRedetect, Modifier.testTag("summary.speakersRedetect"), ControlSize.REGULAR, symbol = "arrow.triangle.2.circlepath") { isChoosingCount = true }
+    val canRedetect = model.hasSpeakerModel && model.transcript?.isComplete == true && model.segments.isNotEmpty() && model.progress == null
+    val redetect = @Composable { none: Boolean ->
+        SecondaryAction(if (none) L10n.Detail.speakersSeparate else L10n.Detail.speakersRedetect, Modifier.testTag("summary.speakersRedetect"), ControlSize.REGULAR, symbol = "arrow.triangle.2.circlepath") { isChoosingCount = true }
     }
 
     Box(Modifier.padding(horizontal = Spacing.medium).padding(bottom = Spacing.small)) {
@@ -371,17 +369,26 @@ private fun SpeakerShareSection(model: DetailModel) {
                 AnimatedVisibility(isExpanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     Column(Modifier.padding(top = Spacing.small), verticalArrangement = Arrangement.spacedBy(Spacing.medium)) {
                         for (stat in stats) model.speakers.firstOrNull { it.id == stat.speakerID }?.let { StatRow(model, stat, it) { selected = it } }
-                        if (canRedetect) redetect()
+                        if (canRedetect) redetect(false)
                     }
                 }
             }
+            // No voices at all is not "one voice": separation never ran, or failed, and says so.
             canRedetect -> Column(Modifier.dsCard().testTag("summary.speakersOne"), verticalArrangement = Arrangement.spacedBy(Spacing.compact)) {
+                val none = stats.isEmpty()
+                val failed = model.speakersFailed
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                    SfIcon("person.wave.2", size = DsType.heading.fontSize)
-                    Text(L10n.Detail.speakersOne, style = DsType.heading, color = Ds.primaryText.value)
+                    SfIcon(if (failed) "exclamationmark.triangle.fill" else "person.wave.2", size = DsType.heading.fontSize)
+                    Text(
+                        if (failed) L10n.Detail.speakersFailed else if (none) L10n.Detail.speakersNone else L10n.Detail.speakersOne,
+                        style = DsType.heading, color = Ds.primaryText.value,
+                    )
                 }
-                Text(L10n.Detail.speakersWrong, style = DsType.meta, color = Ds.secondaryText.value)
-                redetect()
+                Text(
+                    if (failed) L10n.Detail.speakersFailedNote else if (none) L10n.Detail.speakersNoneNote else L10n.Detail.speakersWrong,
+                    style = DsType.meta, color = Ds.secondaryText.value,
+                )
+                redetect(none)
             }
         }
     }

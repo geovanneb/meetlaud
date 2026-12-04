@@ -51,6 +51,11 @@ public extension L10n.Transcript {
 /// Separating voices again with a known count.
 public extension L10n.Detail {
     static var speakersOne: String { L10n.text("detail.speakers_one") }
+    static var speakersNone: String { L10n.text("detail.speakers_none") }
+    static var speakersNoneNote: String { L10n.text("detail.speakers_none_note") }
+    static var speakersFailed: String { L10n.text("detail.speakers_failed") }
+    static var speakersFailedNote: String { L10n.text("detail.speakers_failed_note") }
+    static var speakersSeparate: String { L10n.text("detail.speakers_separate") }
     static var speakersWrong: String { L10n.text("detail.speakers_wrong") }
     static var speakersRedetect: String { L10n.text("detail.speakers_redetect") }
     static var speakersCountTitle: String { L10n.text("detail.speakers_count_title") }

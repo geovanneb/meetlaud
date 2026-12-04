@@ -14,6 +14,7 @@ import com.meetlaud.domain.TimeInterval
 import com.meetlaud.domain.TranscribePlan
 import com.meetlaud.domain.TranscriptVersion
 import com.meetlaud.domain.TranscriptionCoordinator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -64,10 +65,19 @@ class TranscriptionCenter(private val coordinator: TranscriptionCoordinator, pri
 
     suspend fun canSeparateSpeakers(): Boolean = coordinator.canSeparateSpeakers()
 
-    /** Separates voices again, with the number of people the person knows spoke. */
-    suspend fun redetectSpeakers(id: RecordingID, count: SpeakerCount) {
-        runCatching { coordinator.redetectSpeakers(id, count) }
-    }
+    /**
+     * Separates voices again, with the number of people the person knows spoke. False when the voices could not be
+     * separated, so the screen can say so. Stopping on purpose is no failure.
+     */
+    suspend fun redetectSpeakers(id: RecordingID, count: SpeakerCount): Boolean =
+        try {
+            coordinator.redetectSpeakers(id, count)
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
 
     suspend fun cancel(id: RecordingID) {
         runCatching { coordinator.cancel(id) }

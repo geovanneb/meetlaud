@@ -89,6 +89,14 @@ class DetailModel(
         private set
     var hasAudio by mutableStateOf(true)
         private set
+
+    /** A speaker model is installed, so voices can be separated, or separated again. */
+    var hasSpeakerModel by mutableStateOf(false)
+        private set
+
+    /** The last try to separate voices again failed, so the card says so instead of showing nothing. */
+    var speakersFailed by mutableStateOf(false)
+        private set
     var summaries by mutableStateOf<List<Summary>>(emptyList())
         internal set
     var selectedSummaryID by mutableStateOf<UUID?>(null)
@@ -136,6 +144,7 @@ class DetailModel(
         activeSegmentIndex = null
         updateActiveSegment()
         speakers = runCatching { speakerStore.speakers(id) }.getOrDefault(emptyList())
+        hasSpeakerModel = center.canSeparateSpeakers()
     }
 
     fun speaker(segment: TranscriptSegment): Speaker? = speakers.firstOrNull { it.id.uuidString == segment.speaker }
@@ -212,10 +221,9 @@ class DetailModel(
         refreshTranscript()
     }
 
-    suspend fun canSeparateSpeakers(): Boolean = center.canSeparateSpeakers()
-
     suspend fun redetectSpeakers(count: SpeakerCount) {
-        center.redetectSpeakers(id, count)
+        speakersFailed = false
+        speakersFailed = !center.redetectSpeakers(id, count)
         refreshTranscript()
     }
 
