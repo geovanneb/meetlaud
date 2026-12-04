@@ -350,10 +350,15 @@ public actor FakeInstaller: ModelInstaller {
 }
 
 public struct FakeSpeechAssets: SystemSpeechAssets {
-    public init() {}
+    /// Whether iOS has the assets already, as on a phone that has used them. The store pictures show them installed.
+    private let installed: Bool
+
+    public init(installed: Bool = false) {
+        self.installed = installed
+    }
 
     public func isInstalled(language _: String) async -> Bool {
-        false
+        installed
     }
 
     public func install(language _: String) async throws {}

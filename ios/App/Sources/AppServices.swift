@@ -169,6 +169,11 @@ struct Services {
     }
 
     /// Fresh on every launch, so that one UI test's choices never reach the next.
+    /// The real catalog, for the store pictures. The bundled file is part of the app, so it is always there.
+    private static func showcaseCatalog() -> any ModelCatalog {
+        (try? BundledCatalog()) ?? FakeCatalog()
+    }
+
     private static func fakeCalendarChoices() -> CalendarChoices {
         let suite = "ui-tests.calendars"
         UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
@@ -201,8 +206,16 @@ struct Services {
         if showcase {
             Task { await language.setAnswers(ShowcaseSeed.answers) }
         }
+        // The store pictures (docs/store) show the real catalog, so the AI models screen names Whisper and Qwen.
+        let storeCatalog = showcase && arguments.contains("--store")
+        let conversations = FakeConversationStore()
         if showcase {
-            Task { await ShowcaseSeed.seed(store, transcripts: transcripts, speakers: speakers, summaries: summaries) }
+            Task {
+                await ShowcaseSeed.seed(
+                    store, transcripts: transcripts, speakers: speakers, summaries: summaries,
+                    models: storeCatalog ? .real : .fake, conversations: storeCatalog ? conversations : nil,
+                )
+            }
         } else if arguments.contains("--seed-library") {
             Task { await seed(store, transcripts: transcripts, speakers: speakers) }
         }
@@ -226,16 +239,28 @@ struct Services {
             audio: FakeAudioProcessor(),
             calendar: ChosenCalendars(base: fakeCalendar(arguments), choices: calendarChoices),
             calendarChoices: calendarChoices,
-            catalog: FakeCatalog(),
-            installer: FakeInstaller(installed: showcase
-                ? ["fake-small", "fake-voices", "fake-chat", "fake-search"]
+            catalog: storeCatalog ? showcaseCatalog() : FakeCatalog(),
+            installer: FakeInstaller(installed: storeCatalog
+                ? [
+                    "apple-speech", "apple-embedding", "pyannote-community-1", "qwen35-2b", "whisper-small",
+                    "whisper-turbo",
+                ]
+                : showcase ? ["fake-small", "fake-voices", "fake-chat", "fake-search"]
                 : hasLanguageModel ? ["fake-voices", "fake-chat"] : ["fake-voices"]),
             usage: transcripts,
             transcripts: transcripts,
-            device: FakeDeviceMonitor(condition: arguments.contains("--low-battery")
-                ? DeviceCondition(isCharging: false, batteryLevel: 0.15)
-                : DeviceCondition()),
-            assets: FakeSpeechAssets(),
+            device: FakeDeviceMonitor(
+                // "iPhone" or "iPad", as the simulator the pictures are taken on.
+                profile: DeviceProfile(
+                    name: ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]?.hasPrefix("iPad") == true
+                        ? "iPad" : "iPhone",
+                    identifier: "iPhone18,3", physicalMemoryMB: 8000,
+                ),
+                condition: arguments.contains("--low-battery")
+                    ? DeviceCondition(isCharging: false, batteryLevel: 0.15)
+                    : DeviceCondition(),
+            ),
+            assets: FakeSpeechAssets(installed: storeCatalog),
             engines: [.whisperKit: FakeTranscriptionEngine(
                 delay: arguments.contains("--slow-transcription") ? .seconds(4) : .zero,
             )],
@@ -246,10 +271,10 @@ struct Services {
             language: language,
             summaries: summaries,
             reminders: FakeRemindersProvider(),
-            conversations: FakeConversationStore(),
+            conversations: conversations,
             knowledge: FakeKnowledgeStore(recordings: store),
             embedder: FakeEmbeddingEngine(),
-            embeddingAssets: FakeSpeechAssets(),
+            embeddingAssets: FakeSpeechAssets(installed: storeCatalog),
             authenticator: FakeAuthenticator(delay: arguments.contains("--slow-unlock") ? .seconds(5) : .zero),
             notifier: FakeNotifier(),
             storage: FakeStorage(),
