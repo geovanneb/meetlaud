@@ -320,6 +320,37 @@ struct RecordingCoordinatorTests {
     }
 }
 
+/// The way out when saving keeps failing (SP-9).
+struct RecordingWAVTests {
+    @Test func `after the second failure the audio can be kept as a WAV`() async throws {
+        let harness = Harness()
+        let id = try await harness.coordinator.start(title: "Sync")
+        harness.assembler.error = Boom()
+        await #expect(throws: Boom.self) { try await harness.coordinator.stop() }
+        #expect(await harness.coordinator.currentSaves[id]?.canSaveAsWAV == false)
+
+        _ = try await harness.coordinator.recoverInterrupted()
+        let saves = await harness.coordinator.currentSaves
+        #expect(saves[id]?.failures == 2)
+        #expect(saves[id]?.canSaveAsWAV == true)
+
+        let file = URL(filePath: "/tmp/Sync.wav")
+        try await harness.coordinator.saveAsWAV(id, to: file)
+        #expect(harness.assembler.wavFiles == [file])
+        // Still waiting to be saved, with all of its audio.
+        #expect(harness.files.hasSegments(for: id))
+        #expect(await harness.store.recording(id)?.status == .capturing)
+    }
+
+    @Test func `a recording still being recorded is never written as a WAV`() async throws {
+        let harness = Harness()
+        let id = try await harness.coordinator.start(title: "Sync")
+        await #expect(throws: RecordingError.self) {
+            try await harness.coordinator.saveAsWAV(id, to: URL(filePath: "/tmp/Sync.wav"))
+        }
+    }
+}
+
 private actor Seen {
     var value: SaveProgress?
 

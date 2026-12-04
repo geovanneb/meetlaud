@@ -70,6 +70,10 @@ public struct RecommendationEngine: Sendable {
     static let killsToMarkUnstable = 2
     /// Estimates are scaled across devices, so they carry this margin either way.
     static let estimateMargin = 0.3
+    /// Below this, the work takes longer than the audio it works on.
+    static let realTimeX = 1.0
+    /// More than any gap in quality between two models, so speed decides first.
+    static let behindRealTimePenalty = 100.0
 
     public init() {}
 
@@ -160,10 +164,14 @@ public struct RecommendationEngine: Sendable {
         let speed = min((fit.speed.conservative ?? Self.minimumSpeedX) / 10, 2)
         // Smaller wins ties, since a download costs the user something.
         let size = Double(fit.model.totalBytes) / 100_000_000_000
+        // A model slower than the meeting itself never keeps up, whatever its quality: one that is below the target
+        // but faster than real time comes first. Without this, a slow phone went back and forth between two models
+        // that are both below the target (SP-9).
+        let behind = (fit.speed.conservative ?? Self.minimumSpeedX) < Self.realTimeX ? Self.behindRealTimePenalty : 0
         return switch context.priority {
-        case .quality: quality * 3 + speed - size
-        case .balanced: quality * 2 + speed * 2 - size
-        case .speed: quality + speed * 3 - size
+        case .quality: quality * 3 + speed - size - behind
+        case .balanced: quality * 2 + speed * 2 - size - behind
+        case .speed: quality + speed * 3 - size - behind
         }
     }
 }

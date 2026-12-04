@@ -85,7 +85,8 @@ class AacAssemblerOnDevice {
 
         Log.i(TAG, "Stop after $minutes min, encoded ahead: %.1f s".format(seconds))
         assertEquals(minutes * 60.0, duration, 0.5)
-        assertTrue("most of it was done ahead", fractions.first() > 0.8)
+        // Everything but the newest closed minute, which capture might still be writing, so 8 of these 10.
+        assertTrue("most of it was done ahead", fractions.first() >= 0.8 - 1e-9)
         assertEquals(1.0, fractions.last(), 0.0001)
         assertTrue("the work file is gone", !encoding.exists())
         assertTrue("the segments are kept", File(segments, PcmSegmentWriter.name(1)).exists())

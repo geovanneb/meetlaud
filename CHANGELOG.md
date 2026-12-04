@@ -11,11 +11,21 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 - Saving a recording after Stop shows its progress: a bar, the percentage, the time that has passed, and the time left. On a slow phone, a 3-hour meeting can take 15 minutes to save, and the screen used to show nothing moving. The app keeps running in the background while it saves, on both platforms.
 - A recording whose audio is not saved yet shows "Saving" or "Not saved yet" in every list, never "Recording". A save that failed, or that the system stopped, is tried again each time the app comes back, and its audio is always kept until it is saved.
 - Stop is almost instant, even after hours: the audio is encoded while the meeting is recorded, one minute at a time, so only the last minute is left to save. The raw audio is still kept until the file is saved, so a crash loses nothing.
+- When saving fails twice, the recording offers "Save as WAV": the same audio with no compression (about 170 MB an hour), written with no codec, to share or keep. The recording itself stays as it is, with all of its audio, and is tried again each time the app opens. A recording that is not saved yet now opens from Home and Calendar, to follow its save or use this way out.
 - Android: saving can no longer hang forever when the phone's AAC encoder stops answering. It fails after 30 seconds with no progress, keeps the audio, and tries again later. It now uses Google's software encoder, which behaves the same on every phone.
 
 ### Understand
 - Android: a summary goes on with the screen off, with its progress in the notification. A long summary on a slow phone used to stop each time the screen turned off.
 - iOS: the screen stays on while a summary is being written, and the summary says so. The model there needs the app in front.
+- Separating voices shows how far it is, with a bar and the time left, on both platforms. On a slow phone, a long meeting can take many minutes, and the bar used to sweep with no end in sight.
+- A summary shows how long it has been running, and the time left once the writing speed can be measured, on both platforms.
+- Android: Whisper Base, a smaller and several times faster transcription model for slow phones. Once Whisper Small is measured below 3x real time on a phone, Base becomes the recommendation there.
+- A model that transcribes slower than the meeting itself now always ranks after one that keeps up, on both platforms. On a slow phone, where Whisper Small measured 0.9x real time and Base 2.5x, Automatic went back to Small after one run with Base, because both were under the target and Small is better on quality.
+- Android: cancelling a summary frees the model within a second, even in the middle of a long transcript. On a slow phone it took close to a minute, and the next job waited for it.
+- Android: transcription, summaries, and voice separation use only the phone's strong cores. On a common entry-level chip with 2 big and 6 little cores, half of the threads used to run on little cores and slowed every step.
+- Android: on phones whose battery manager is known to end apps (Xiaomi, Samsung, and others), or after a job was ended, Home shows a tip that opens the app's battery setting. Settings has the same row at any time.
+- Android: when Android pauses long work at its daily limit for apps in the background, a notification says so: "Paused by Android. Open the app to continue." Opening the app picks the work up again. Before, the work stopped with no word.
+- Android: the app no longer closes when new work, such as a save or a transcription, starts at the moment other work ends. The service that keeps work going stopped itself and took the new start with it, and Android ended the app for that.
 
 ## [1.0.0] - 2026-11-18
 

@@ -212,6 +212,10 @@ struct Services {
             assembler.steps = (1 ... 10).map { Double($0) / 10 }
             assembler.stepDelay = .milliseconds(600)
         }
+        // A save that always fails, as a phone whose encoder keeps failing: the way out is Save as WAV (SP-9).
+        if arguments.contains("--failing-save") {
+            assembler.error = CocoaError(.fileWriteUnknown)
+        }
         return Services(
             engine: engine,
             assembler: assembler,

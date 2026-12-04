@@ -249,16 +249,16 @@ public struct JobProgress: Hashable, Sendable {
         self.includesSpeakers = includesSpeakers
     }
 
-    /// Whether the fraction says something now. Preparing a model and separating voices report no steps, so a
-    /// screen shows them as work in progress, never as a bar stuck at one value.
+    /// Whether the fraction says something now. Preparing a model reports no steps, so a screen shows it as work in
+    /// progress, never as a bar stuck at one value.
     public var isMeasurable: Bool {
-        phase == .transcribing
+        phase == .transcribing || phase == .separatingSpeakers
     }
 
     /// Time left, from the speed of this run so far. Nil until there is enough to measure: a guess from the first
     /// seconds would jump around, and a wrong promise is worse than none.
     public func estimatedRemaining(at now: Date) -> TimeInterval? {
-        guard phase == .transcribing, let phaseStartedAt else { return nil }
+        guard isMeasurable, let phaseStartedAt else { return nil }
         let done = fraction - phaseStartFraction
         let elapsed = now.timeIntervalSince(phaseStartedAt)
         guard done >= 0.05, elapsed >= 5, fraction < 1 else { return nil }

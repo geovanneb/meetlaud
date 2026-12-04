@@ -13,6 +13,7 @@ public struct HomeView: View {
     private let center: TranscriptionCenter
     @Environment(AppRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.recordingSaves) private var saves
     @AppStorage(RecordingSort.storageKey) private var sort: RecordingSort = .newest
 
     public init(
@@ -207,7 +208,7 @@ public struct HomeView: View {
                     RecordingRow(recording: recording, progress: center.progress[recording.id])
                 }
                 .buttonStyle(.plain)
-                .disabled(recording.status != .ready)
+                .disabled(!recording.canOpen(saves: saves))
                 .listRowBackground(Color.clear)
             }
         } header: {

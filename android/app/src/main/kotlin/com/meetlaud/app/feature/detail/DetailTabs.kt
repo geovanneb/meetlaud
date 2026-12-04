@@ -87,6 +87,7 @@ import com.meetlaud.app.designsystem.Tone
 import com.meetlaud.app.designsystem.clock
 import com.meetlaud.app.designsystem.dsCard
 import com.meetlaud.app.feature.shared.Sharing
+import com.meetlaud.app.feature.shared.abbreviatedDuration
 import com.meetlaud.app.feature.shared.TranscribeOutcome
 import com.meetlaud.app.feature.shared.TranscriptionStatusCard
 import com.meetlaud.app.feature.shared.percent
@@ -254,6 +255,14 @@ private fun SummaryDocument(model: DetailModel, summary: Summary) {
     }
 }
 
+/** Time since the model started on it, and the time left once the writing speed can be measured. As SummaryDocument.swift. */
+internal fun summaryTiming(progress: SummaryProgress, now: java.time.Instant): String? {
+    val started = progress.startedAt ?: return null
+    val elapsed = L10n.Feedback.elapsed(abbreviatedDuration(java.time.Duration.between(started, now).seconds.toDouble()))
+    val left = progress.estimatedRemaining(now) ?: return elapsed
+    return listOf(elapsed, L10n.Feedback.remaining(abbreviatedDuration(left))).joinToString(" · ")
+}
+
 @Composable
 private fun StatusRow(progress: SummaryProgress, onCancel: () -> Unit) {
     val status = when (progress.phase) {
@@ -271,6 +280,17 @@ private fun StatusRow(progress: SummaryProgress, onCancel: () -> Unit) {
             else -> {
                 ActivityBar(if (progress.fraction > 0) progress.fraction else null)
                 Text(status, style = DsType.meta, color = Ds.secondaryText.value, modifier = Modifier.testTag("summary.status"))
+                // On a slow phone a long summary takes many minutes: the time is what shows it is still going (SP-9).
+                var now by remember { mutableStateOf(java.time.Instant.now()) }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        kotlinx.coroutines.delay(1000)
+                        now = java.time.Instant.now()
+                    }
+                }
+                summaryTiming(progress, now)?.let {
+                    Text(it, style = DsType.note.copy(fontFeatureSettings = "tnum"), color = Ds.secondaryText.value, modifier = Modifier.testTag("summary.timing"))
+                }
                 // The model here runs on the CPU and goes on with the screen off, where iOS keeps the screen on (D-047).
                 Text(L10n.Summary.continuesInBackground, style = DsType.note, color = Ds.secondaryText.value)
             }

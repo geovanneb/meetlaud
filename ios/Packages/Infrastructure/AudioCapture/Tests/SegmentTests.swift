@@ -122,6 +122,24 @@ struct SegmentTests {
         let duration = try await AACAssembler().assemble(segments: directory, into: output)
         #expect(abs(duration - 2) < 0.001)
     }
+
+    @Test func `the WAV fallback holds every sample after a standard header`() throws {
+        let writer = PCMSegmentWriter(directory: directory, segmentDuration: 1)
+        try write(seconds: 2.5, to: writer)
+        try writer.close()
+        let file = directory.appending(path: "out/Meeting.wav")
+        let steps = Mutex<[Double]>([])
+
+        try WAVWriter.write(segments: directory, to: file) { fraction in steps.withLock { $0.append(fraction) } }
+
+        let audio = try AVAudioFile(forReading: file)
+        #expect(audio.length == 60000)
+        #expect(audio.fileFormat.sampleRate == SegmentFormat.sampleRate)
+        #expect(audio.fileFormat.channelCount == 1)
+        #expect(steps.withLock { $0.last } == 1)
+        // The segments stay: the WAV is a copy, not a move.
+        #expect(try parts().filter { $0.hasSuffix(".pcm") }.count == 3)
+    }
 }
 
 private final class Fractions: Sendable {

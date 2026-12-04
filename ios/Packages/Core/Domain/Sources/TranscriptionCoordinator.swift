@@ -219,9 +219,9 @@ public actor TranscriptionCoordinator {
         guard let speakers, await speakers.isAvailable() else { return }
         // Two heavy models at once is how iOS ends up killing the app.
         await unloadEngine()
-        report(id, .separatingSpeakers, 1)
+        report(id, .separatingSpeakers, 0)
         do {
-            try await speakers.run(id: id, file: file)
+            try await speakers.run(id: id, file: file, progress: speakersProgress(id))
         } catch is CancellationError {
             throw CancellationError()
         } catch {

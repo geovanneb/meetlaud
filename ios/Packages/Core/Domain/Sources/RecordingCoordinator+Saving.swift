@@ -45,13 +45,20 @@ public extension RecordingCoordinator {
         }
         return recovered
     }
+
+    /// Writes the recording's audio as a WAV file the person can keep and share, after saving failed more than once.
+    /// The recording stays as it is, with its segments, so a later version or a later try can still save it.
+    func saveAsWAV(_ id: RecordingID, to file: URL) async throws {
+        guard id != current?.id, files.hasSegments(for: id) else { throw RecordingError.noActiveRecording }
+        try await assembler.writeWAV(segments: files.segmentsDirectory(for: id), to: file, progress: { _ in })
+    }
 }
 
 extension RecordingCoordinator {
     /// Encodes the segments into the final file, with progress for the screens and the system.
     func save(_ recording: inout Recording) async throws {
         let id = recording.id
-        saving[id] = SaveProgress(startedAt: now())
+        saving[id] = SaveProgress(startedAt: now(), failures: saving[id]?.failures ?? 0)
         recording.duration = try await assembler.assemble(
             segments: files.segmentsDirectory(for: recording.id),
             into: files.audioFile(for: recording.id),
@@ -74,6 +81,7 @@ extension RecordingCoordinator {
     func markFailed(_ id: RecordingID) {
         var progress = saving[id] ?? SaveProgress(startedAt: now())
         progress.hasFailed = true
+        progress.failures += 1
         saving[id] = progress
     }
 

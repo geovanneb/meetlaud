@@ -69,6 +69,14 @@ public extension EnvironmentValues {
     @Entry var recordingSaves: [RecordingID: SaveProgress] = [:]
 }
 
+public extension Recording {
+    /// A recording opens once it is saved, and also while its audio is being saved or could not be saved yet, so the
+    /// person can follow the save or keep the audio another way (SP-9). Never while it is being recorded.
+    func canOpen(saves: [RecordingID: SaveProgress]) -> Bool {
+        status == .ready || saves[id] != nil
+    }
+}
+
 public extension SaveProgress {
     /// The state of the recording in a list, in place of its duration.
     var statusText: String {

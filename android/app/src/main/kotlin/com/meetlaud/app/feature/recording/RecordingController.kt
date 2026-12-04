@@ -164,6 +164,9 @@ class RecordingController(
         }
     }
 
+    /** The way out when saving keeps failing: the same audio as a WAV file, for the person to share or keep (SP-9). */
+    suspend fun saveAsWav(id: RecordingID, to: java.io.File) = coordinator.saveAsWav(id, to)
+
     fun dismissRecoveryNotice() {
         recoveredCount = 0
     }

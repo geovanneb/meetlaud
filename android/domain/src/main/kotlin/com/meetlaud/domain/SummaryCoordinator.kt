@@ -73,7 +73,7 @@ class SummaryCoordinator(
     suspend fun enqueue(id: RecordingID, template: SummaryTemplate, modelID: String, language: String?, now: Instant = Instant.now()): UUID = isolated {
         val summary = Summary(recordingID = id, templateName = template.name, modelID = modelID, language = language, createdAt = now)
         store.save(summary, SummaryJob(summary.id, id, template, modelID, language))
-        progress = progress + (summary.id to SummaryProgress(SummaryProgress.Phase.QUEUED, 0.0))
+        show(summary.id, SummaryProgress(SummaryProgress.Phase.QUEUED, 0.0))
         resumeInside()
         summary.id
     }
@@ -212,9 +212,14 @@ class SummaryCoordinator(
         progress = progress - job.summaryID
     }
 
+    /** The one place progress changes, so every phase keeps its start time and its speed can be measured. */
+    private fun show(id: UUID, next: SummaryProgress) {
+        progress = progress + (id to next.continuing(progress[id], Instant.now()))
+    }
+
     private suspend fun markWaiting() {
         for (job in runCatching { store.summaryJobs() }.getOrDefault(emptyList())) {
-            progress = progress + (job.summaryID to SummaryProgress(SummaryProgress.Phase.WAITING, progress[job.summaryID]?.fraction ?: 0.0))
+            show(job.summaryID, SummaryProgress(SummaryProgress.Phase.WAITING, progress[job.summaryID]?.fraction ?: 0.0))
         }
     }
 
@@ -225,7 +230,7 @@ class SummaryCoordinator(
         val resolved = models(job.modelID) ?: throw TranscriptionException(TranscriptionError.MODEL_NOT_INSTALLED)
         val segments = transcripts.segments(job.recordingID)
         if (segments.isEmpty()) throw NothingToSummarizeException()
-        progress = progress + (job.summaryID to SummaryProgress(SummaryProgress.Phase.READING, progress[job.summaryID]?.fraction ?: 0.0))
+        show(job.summaryID, SummaryProgress(SummaryProgress.Phase.READING, progress[job.summaryID]?.fraction ?: 0.0))
         engine.prepare(resolved.first, resolved.second)
 
         val people = speakers.speakers(job.recordingID)
@@ -253,7 +258,7 @@ class SummaryCoordinator(
             summary = summary.copy(sections = summary.sections + SummarySection(section.title, section.kind, items))
             job = job.copy(nextSection = job.nextSection + 1)
             store.save(summary, job)
-            progress = progress + (job.summaryID to SummaryProgress(SummaryProgress.Phase.WRITING, job.nextSection.toDouble() / total))
+            show(job.summaryID, SummaryProgress(SummaryProgress.Phase.WRITING, job.nextSection.toDouble() / total))
         }
 
         store.complete(summary.copy(isComplete = true))
@@ -285,7 +290,7 @@ class SummaryCoordinator(
             val text = generate(SummaryPrompts.notes(chunks[job.nextChunk], language))
             job = job.copy(notes = job.notes + SummaryParser.notes(text), nextChunk = job.nextChunk + 1)
             store.save(job)
-            progress = progress + (job.summaryID to SummaryProgress(SummaryProgress.Phase.READING, job.nextChunk.toDouble() / chunks.size))
+            show(job.summaryID, SummaryProgress(SummaryProgress.Phase.READING, job.nextChunk.toDouble() / chunks.size))
         }
         // Each stretch is condensed on its own: done all at once, this step lost the first two hours of a long meeting.
         val parts = SummaryParts.split(job.notes, duration).toMutableList()
@@ -322,7 +327,7 @@ class SummaryCoordinator(
             chunks += 1
             // Often enough to read as typing, without redrawing on every token.
             if (live != null && chunks % 6 == 0) {
-                progress = progress + (live.first to SummaryProgress(SummaryProgress.Phase.WRITING, live.second, text.toString()))
+                show(live.first, SummaryProgress(SummaryProgress.Phase.WRITING, live.second, text.toString()))
             }
         }
         // A cancelled stream ends quietly, and a partial answer must not pass for a finished one.

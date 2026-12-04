@@ -108,6 +108,15 @@ struct RecommendationEngineTests {
         #expect(recommend([model("a")], history: history).first?.speed == .measured(8))
     }
 
+    @Test func `a model that keeps up wins over one slower than the meeting`() {
+        // As measured on an entry-level phone: both under the target, and quality must not bring back the one that
+        // takes longer than the audio.
+        let history = [run("better", speed: 0.9), run("lighter", speed: 2.5)]
+        let fits = recommend([model("better", quality: 3), model("lighter", quality: 2)], history: history)
+        #expect(fits.map(\.model.id) == ["lighter", "better"])
+        #expect(fits.allSatisfy { $0.label == .maySlow })
+    }
+
     @Test func `estimates are a range scaled by the probe`() throws {
         let reference = [ReferenceSpeed(device: "iPhone18,3", speedX: 10, peakMemoryMB: 500, probeScore: 100)]
         var device = iPhone17

@@ -185,9 +185,9 @@ class TranscriptionCoordinator(
         if (!speakers.isAvailable()) return
         // Two heavy models at once is how the system ends up killing the app.
         unloadEngine()
-        report(id, JobProgress.Phase.SEPARATING_SPEAKERS, 1.0)
+        report(id, JobProgress.Phase.SEPARATING_SPEAKERS, 0.0)
         try {
-            speakers.run(id, file)
+            speakers.run(id, file, progress = speakersProgress(id))
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -227,6 +227,20 @@ class TranscriptionCoordinator(
             }
         }
         return if (stopped) null else job
+    }
+
+    /**
+     * Separating voices on a slow phone takes many minutes for a long meeting, so it shows how far it is (SP-9). The
+     * engine reports from its own thread, and only steps worth drawing reach the screens.
+     */
+    private fun speakersProgress(id: RecordingID): (Double) -> Unit = { fraction ->
+        scope.launch {
+            val current = progress[id] ?: return@launch
+            if (current.phase != JobProgress.Phase.SEPARATING_SPEAKERS) return@launch
+            if (fraction >= current.fraction + 0.005 || (fraction >= 1 && current.fraction < 1)) {
+                report(id, JobProgress.Phase.SEPARATING_SPEAKERS, minOf(fraction, 1.0))
+            }
+        }
     }
 
     /** The one place progress changes. A phase keeps its start time while it lasts. */
@@ -371,9 +385,9 @@ class TranscriptionCoordinator(
         // Waits for any other heavy model, so that two are never loaded at once.
         arbiter.acquire()
         includesSpeakers = true
-        report(id, JobProgress.Phase.SEPARATING_SPEAKERS, 1.0)
+        report(id, JobProgress.Phase.SEPARATING_SPEAKERS, 0.0)
         try {
-            speakers.run(id, files.audioFile(id), count)
+            speakers.run(id, files.audioFile(id), count, speakersProgress(id))
         } finally {
             progress = progress - id
             arbiter.release()

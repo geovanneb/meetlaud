@@ -75,6 +75,13 @@ class RecordingSavingTest {
             error?.let { throw it }
             return 12.0
         }
+
+        val wavFiles = mutableListOf<File>()
+
+        override suspend fun writeWav(segments: File, to: File, progress: (Double) -> Unit) {
+            wavFiles += to
+            progress(1.0)
+        }
     }
 
     private class Activity : RecordingActivityPresenter {
@@ -164,6 +171,33 @@ class RecordingSavingTest {
         assertEquals(listOf(id), recovered.map { it.id })
         assertEquals(RecordingStatus.READY, harness.store.all[id]?.status)
         assertTrue(harness.coordinator.currentSaves.isEmpty())
+    }
+
+    @Test
+    fun afterTheSecondFailureTheAudioCanBeKeptAsAWav() = runBlocking {
+        val harness = Harness()
+        val id = harness.coordinator.start("Sync")
+        harness.assembler.error = Boom()
+        runCatching { harness.coordinator.stop() }
+        assertEquals(false, harness.coordinator.currentSaves[id]?.canSaveAsWav)
+
+        harness.coordinator.recoverInterrupted()
+        assertEquals(2, harness.coordinator.currentSaves[id]?.failures)
+        assertEquals(true, harness.coordinator.currentSaves[id]?.canSaveAsWav)
+
+        val file = File("/tmp/Sync.wav")
+        harness.coordinator.saveAsWav(id, file)
+        assertEquals(listOf(file), harness.assembler.wavFiles)
+        // Still waiting to be saved, with all of its audio.
+        assertTrue(harness.files.hasSegments(id))
+        assertEquals(RecordingStatus.CAPTURING, harness.store.all[id]?.status)
+    }
+
+    @Test
+    fun aRecordingStillBeingRecordedIsNeverWrittenAsAWav() = runBlocking {
+        val harness = Harness()
+        val id = harness.coordinator.start("Sync")
+        assertTrue(runCatching { harness.coordinator.saveAsWav(id, File("/tmp/Sync.wav")) }.exceptionOrNull() is RecordingException)
     }
 
     @Test

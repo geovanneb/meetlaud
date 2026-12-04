@@ -3,6 +3,7 @@ package com.meetlaud.app.feature.home
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.meetlaud.app.feature.shared.BatteryAdvice
 import com.meetlaud.domain.CalendarAccess
 import com.meetlaud.domain.CalendarChoices
 import com.meetlaud.domain.CalendarEvent
@@ -19,7 +20,13 @@ import java.time.ZoneId
 import java.util.Locale
 
 /** Home's state, as HomeModel.swift. */
-class HomeModel(store: RecordingStore, private val calendar: CalendarProvider, private val choices: CalendarChoices, scope: CoroutineScope) {
+class HomeModel(
+    store: RecordingStore,
+    private val calendar: CalendarProvider,
+    private val choices: CalendarChoices,
+    scope: CoroutineScope,
+    private val battery: BatteryAdvice = BatteryAdvice.None,
+) {
     var recordings by mutableStateOf<List<Recording>>(emptyList())
         private set
     var events by mutableStateOf<List<CalendarEvent>>(emptyList())
@@ -31,6 +38,9 @@ class HomeModel(store: RecordingStore, private val calendar: CalendarProvider, p
         private set
     var calendarEvents by mutableStateOf<List<CalendarEvent>>(emptyList())
         private set
+    /** Android only: the phone's battery manager may end long work, and the setting has not been changed (SP-9). */
+    var showsBatteryTip by mutableStateOf(false)
+        private set
 
     init {
         scope.launch { store.observeRecordings().collect { all -> recordings = all.filter { it.deletedAt == null } } }
@@ -41,6 +51,18 @@ class HomeModel(store: RecordingStore, private val calendar: CalendarProvider, p
         isConnectHidden = choices.isConnectHidden
         val now = Instant.now()
         events = calendar.events(now, now.plus(Duration.ofDays(7))).filter { it.hasDetails }
+    }
+
+    /** Checked each time Home shows, since the person may have just changed the setting. */
+    suspend fun refreshBattery() {
+        showsBatteryTip = battery.shouldAdvise()
+    }
+
+    fun openBatterySettings() = battery.openSettings()
+
+    fun hideBatteryTip() {
+        battery.dismiss()
+        showsBatteryTip = false
     }
 
     fun hideConnect() {

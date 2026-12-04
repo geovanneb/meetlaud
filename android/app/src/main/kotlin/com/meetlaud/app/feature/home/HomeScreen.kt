@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +46,8 @@ import com.meetlaud.app.designsystem.TapTarget
 import com.meetlaud.app.designsystem.dsCard
 import com.meetlaud.app.designsystem.relativeSchedule
 import com.meetlaud.app.designsystem.shortTime
+import com.meetlaud.app.feature.shared.LocalRecordingSaves
+import com.meetlaud.app.feature.shared.canOpen
 import com.meetlaud.app.feature.shared.RECORDING_SORT_KEY
 import com.meetlaud.app.feature.shared.RecordingRow
 import com.meetlaud.app.feature.shared.TranscriptionCenter
@@ -58,7 +61,6 @@ import com.meetlaud.app.shell.contentPadding
 import com.meetlaud.domain.CalendarAccess
 import com.meetlaud.domain.CalendarEvent
 import com.meetlaud.domain.RecordingSort
-import com.meetlaud.domain.RecordingStatus
 import kotlinx.coroutines.launch
 
 /** Home, as HomeView.swift: Upcoming, then Meeting notes, with Record and Add in the bar. */
@@ -104,7 +106,14 @@ fun HomeScreen(
             }
         },
     ) {
+        LifecycleResumeEffect(Unit) {
+            val check = scope.launch { model.refreshBattery() }
+            onPauseOrDispose { check.cancel() }
+        }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding(top = 34.dp)) {
+            if (model.showsBatteryTip) {
+                item("battery") { BatteryCard(model) }
+            }
             item("upcoming.header") {
                 SectionTitleRow(L10n.Home.upcoming, bottom = 2.dp) {
                     PlainButton({ router.push(AppRoute.Calendar) }, Modifier.testTag("home.calendar").height(TapTarget)) {
@@ -158,7 +167,7 @@ fun HomeScreen(
                     PlainButton(
                         { router.push(AppRoute.Recording(recording.id)) },
                         Modifier.fillMaxWidth().padding(horizontal = Spacing.medium, vertical = 13.5.dp),
-                        enabled = recording.status == RecordingStatus.READY,
+                        enabled = recording.canOpen(LocalRecordingSaves.current),
                     ) {
                         RecordingRow(recording, progress = center.progress[recording.id])
                     }
@@ -195,6 +204,28 @@ private fun ConnectCard(model: HomeModel, onConnect: () -> Unit) {
         }
         Spacer(Modifier.width(Spacing.small))
         PlainButton({ model.hideConnect() }, Modifier.testTag("home.connect.hide").size(TapTarget), label = L10n.Home.hideConnect) {
+            Spacer(Modifier.weight(1f))
+            SfIcon("xmark", tint = Ds.secondaryText.value, size = DsType.meta.fontSize)
+            Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/**
+ * The battery tip (SP-9), Android only: one line about what can happen, the way to the setting, and a button to close
+ * it. Settings keeps the way to the setting after that.
+ */
+@Composable
+private fun BatteryCard(model: HomeModel) {
+    Row(Modifier.padding(horizontal = Spacing.medium, vertical = Spacing.small).dsCard().testTag("home.battery"), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.compact)) {
+            RowLabel(L10n.System.batteryTitle, L10n.System.batteryMessage)
+            PlainButton(model::openBatterySettings, Modifier.testTag("home.battery.open").height(TapTarget)) {
+                Text(L10n.System.batteryOpen, style = DsType.rowTitle, color = Ds.action.value)
+            }
+        }
+        Spacer(Modifier.width(Spacing.small))
+        PlainButton(model::hideBatteryTip, Modifier.testTag("home.battery.hide").size(TapTarget), label = L10n.System.batteryHide) {
             Spacer(Modifier.weight(1f))
             SfIcon("xmark", tint = Ds.secondaryText.value, size = DsType.meta.fontSize)
             Spacer(Modifier.weight(1f))

@@ -89,6 +89,10 @@ def main():
         previous = {m["id"]: m.get("reference", []) for m in json.loads(OUTPUT.read_text())["models"]}
     whisper = "ggerganov/whisper.cpp"
     models = [
+        # For slow phones (SP-9): several times faster than Small, at some cost in accuracy, most of all in Japanese.
+        # The recommendation picks it once Small is measured below the target speed. iOS has Apple Speech for this.
+        entry("whisper-base", "Whisper Base", ["transcription"], "whisperCpp", "MIT", whisper,
+              "ggml-base-q8_0.bin", "ggml-base-q8_0.bin", LANGUAGES, 500, True, {"en": 2, "ja": 1, "pt": 2, "es": 2}),
         entry("whisper-small", "Whisper Small", ["transcription"], "whisperCpp", "MIT", whisper,
               "ggml-small-q8_0.bin", "ggml-small-q8_0.bin", LANGUAGES, 1200, True, {l: 3 for l in LANGUAGES}),
         entry("whisper-turbo", "Whisper Turbo", ["transcription"], "whisperCpp", "MIT", whisper,

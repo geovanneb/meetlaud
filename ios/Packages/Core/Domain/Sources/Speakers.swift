@@ -96,17 +96,6 @@ public enum SpeakerCount: Hashable, Sendable {
     public static let choices = Array(2 ... 10)
 }
 
-public protocol DiarizationEngine: ModelRunner {
-    /// Reads the file by streaming, so that memory stays flat however long the meeting is.
-    func diarize(file: URL, speakers: SpeakerCount) async throws -> [SpeakerTurn]
-}
-
-public extension DiarizationEngine {
-    func diarize(file: URL) async throws -> [SpeakerTurn] {
-        try await diarize(file: file, speakers: .automatic)
-    }
-}
-
 public protocol SpeakerStore: Sendable {
     func speakers(for id: RecordingID) async throws -> [Speaker]
     /// Replaces the recording's speakers and assigns each phrase in one transaction.
@@ -154,12 +143,17 @@ public struct SpeakerPipeline: Sendable {
         await model() != nil
     }
 
-    public func run(id: RecordingID, file: URL, speakers count: SpeakerCount = .automatic) async throws {
+    public func run(
+        id: RecordingID,
+        file: URL,
+        speakers count: SpeakerCount = .automatic,
+        progress: @escaping @Sendable (Double) -> Void = { _ in },
+    ) async throws {
         guard let resolved = await model() else { return }
         try await engine.prepare(model: resolved.model, folder: resolved.folder)
         let raw: [SpeakerTurn]
         do {
-            raw = try await engine.diarize(file: file, speakers: count)
+            raw = try await engine.diarize(file: file, speakers: count, progress: progress)
         } catch {
             await engine.unload()
             throw error

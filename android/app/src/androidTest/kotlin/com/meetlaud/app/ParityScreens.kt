@@ -4,6 +4,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import com.meetlaud.app.localization.L10n
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -77,5 +80,31 @@ class ParityScreens {
         compose.waitUntilAtLeastOneExists(hasTestTag("recorder.saving"), 5000)
         Thread.sleep(2000)
         shoot("recorder-saving")
+    }
+
+    /** A save that keeps failing: the recording opens to what can be done, and offers its audio as a WAV (SP-9). */
+    @Test
+    fun testRecordingNotSaved() {
+        ShowcaseAssembler.fails = true
+        try {
+            // One container lives for the whole run, and an earlier step may have left a recording open.
+            val router = (instrumentation.targetContext.applicationContext as MeetlaudApplication).container(null).router
+            instrumentation.runOnMainSync {
+                router.select(com.meetlaud.app.routing.Destination.HOME)
+                router.setPath(emptyList(), com.meetlaud.app.routing.Destination.HOME)
+            }
+            tap("home.record")
+            tap("recorder.stop")
+            val row = hasText(L10n.Recorder.statusNotSaved, substring = true)
+            compose.waitUntilAtLeastOneExists(row, 15000)
+            compose.onAllNodes(row, useUnmergedTree = true).onFirst().performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag("recording.notSaved"), 5000)
+            tap("notSaved.retry")
+            tap("notSaved.saveWAV")
+            compose.waitUntilAtLeastOneExists(hasTestTag("notSaved.shareWAV"), 5000)
+            shoot("recording-not-saved")
+        } finally {
+            ShowcaseAssembler.fails = false
+        }
     }
 }

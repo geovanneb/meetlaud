@@ -53,6 +53,10 @@ class RecommendationEngine {
         const val KILLS_TO_MARK_UNSTABLE = 2
         /** Estimates are scaled across devices, so they carry this margin either way. */
         const val ESTIMATE_MARGIN = 0.3
+        /** Below this, the work takes longer than the audio it works on. */
+        const val REAL_TIME_X = 1.0
+        /** More than any gap in quality between two models, so speed decides first. */
+        const val BEHIND_REAL_TIME_PENALTY = 100.0
     }
 
     fun recommend(role: ModelRole, catalog: List<ModelDescriptor>, context: RecommendationContext): List<ModelFit> {
@@ -106,10 +110,14 @@ class RecommendationEngine {
         val speed = minOf((fit.speed.conservative ?: MINIMUM_SPEED_X) / 10, 2.0)
         // Smaller wins ties, since a download costs the person something.
         val size = fit.model.totalBytes.toDouble() / 100_000_000_000
+        // A model slower than the meeting itself never keeps up, whatever its quality: one that is below the target
+        // but faster than real time comes first. Without this, a slow phone went back and forth between two models
+        // that are both below the target (SP-9).
+        val behind = if ((fit.speed.conservative ?: MINIMUM_SPEED_X) < REAL_TIME_X) BEHIND_REAL_TIME_PENALTY else 0.0
         return when (context.priority) {
-            Priority.QUALITY -> quality * 3 + speed - size
-            Priority.BALANCED -> quality * 2 + speed * 2 - size
-            Priority.SPEED -> quality + speed * 3 - size
+            Priority.QUALITY -> quality * 3 + speed - size - behind
+            Priority.BALANCED -> quality * 2 + speed * 2 - size - behind
+            Priority.SPEED -> quality + speed * 3 - size - behind
         }
     }
 }

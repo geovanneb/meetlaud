@@ -69,6 +69,30 @@ class EngineTests {
         assertTrue(result.segments.all { it.start >= window.start && it.end <= window.end + 1 })
     }
 
+    /**
+     * Whisper Base for slow phones (SP-9): the same clip with Small and Base, timed on this phone. Base must be faster
+     * and still hear the words, or it is no help where Small is too slow.
+     */
+    @Test fun whisperBaseIsFasterThanSmallAndStillHearsTheWords() = runBlocking {
+        val window = SpeechWindowReader().windows(speedClip(), 0.0).firstOrNull() ?: error("No audio")
+        val audio = window.end - window.start
+        fun timed(id: String): Pair<Double, String> = runBlocking {
+            val (model, folder) = install(id)
+            val engine = WhisperCppEngine()
+            engine.prepare(model, folder)
+            val started = System.nanoTime()
+            val result = engine.transcribe(window, "en")
+            val seconds = (System.nanoTime() - started) / 1e9
+            engine.unload()
+            seconds to result.segments.joinToString(" ") { it.text }
+        }
+        val (small, _) = timed("whisper-small")
+        val (base, text) = timed("whisper-base")
+        println("whisper speed on this phone, $engineThreads threads: small %.1fx, base %.1fx real time: $text".format(audio / small, audio / base))
+        assertTrue("base is faster", base < small)
+        assertTrue(text, text.contains("moral law", ignoreCase = true))
+    }
+
     @Test fun qwenWritesAnAnswer() = runBlocking {
         val (model, folder) = install("qwen35-2b")
         val engine = LlamaLanguageEngine()

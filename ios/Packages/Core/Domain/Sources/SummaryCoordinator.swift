@@ -89,7 +89,7 @@ public actor SummaryCoordinator {
         try await store.save(summary, job: SummaryJob(
             summaryID: summary.id, recordingID: id, template: template, modelID: modelID, language: language,
         ))
-        progress[summary.id] = SummaryProgress(phase: .queued, fraction: 0)
+        show(summary.id, SummaryProgress(phase: .queued, fraction: 0))
         resume()
         return summary.id
     }
@@ -203,12 +203,17 @@ public actor SummaryCoordinator {
         progress[job.summaryID] = nil
     }
 
+    /// The one place progress changes, so every phase keeps its start time and its speed can be measured.
+    func show(_ id: UUID, _ next: SummaryProgress) {
+        progress[id] = next.continuing(from: progress[id], at: Date())
+    }
+
     private func markWaiting() async {
         for job in await (try? store.summaryJobs()) ?? [] {
-            progress[job.summaryID] = SummaryProgress(
+            show(job.summaryID, SummaryProgress(
                 phase: .waiting,
                 fraction: progress[job.summaryID]?.fraction ?? 0,
-            )
+            ))
         }
     }
 }
@@ -221,9 +226,9 @@ extension SummaryCoordinator {
         guard let resolved = models(job.modelID) else { throw TranscriptionError.modelNotInstalled }
         let segments = try await transcripts.segments(for: job.recordingID)
         guard !segments.isEmpty else { throw SummaryError.nothingToSummarize }
-        progress[job.summaryID] = SummaryProgress(
+        show(job.summaryID, SummaryProgress(
             phase: .reading, fraction: progress[job.summaryID]?.fraction ?? 0,
-        )
+        ))
         try await engine.prepare(model: resolved.model, folder: resolved.folder)
 
         let people = try await speakers.speakers(for: job.recordingID)
@@ -263,10 +268,10 @@ extension SummaryCoordinator {
             summary.sections.append(SummarySection(title: section.title, kind: section.kind, items: items))
             job.nextSection += 1
             try await store.save(summary, job: job)
-            progress[job.summaryID] = SummaryProgress(
+            show(job.summaryID, SummaryProgress(
                 phase: .writing,
                 fraction: Double(job.nextSection) / Double(total),
-            )
+            ))
         }
 
         summary.isComplete = true
@@ -313,9 +318,9 @@ extension SummaryCoordinator {
             job.notes += SummaryParser.notes(from: text)
             job.nextChunk += 1
             try await store.save(job)
-            progress[job.summaryID] = SummaryProgress(
+            show(job.summaryID, SummaryProgress(
                 phase: .reading, fraction: Double(job.nextChunk) / Double(chunks.count),
-            )
+            ))
         }
         // Long meetings can leave more notes than fit. Each stretch is condensed on its own: done all at once, this
         // step is where a 3-hour summary lost its first two hours.
@@ -356,7 +361,7 @@ extension SummaryCoordinator {
             chunks += 1
             // Often enough to read as typing, without redrawing on every token.
             if let live, chunks % 6 == 0 {
-                progress[live.id] = SummaryProgress(phase: .writing, fraction: live.fraction, partial: text)
+                show(live.id, SummaryProgress(phase: .writing, fraction: live.fraction, partial: text))
             }
         }
         // A canceled stream ends quietly, and a partial answer must not pass for a finished one.

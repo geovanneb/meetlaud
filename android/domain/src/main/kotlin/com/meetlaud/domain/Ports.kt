@@ -80,6 +80,12 @@ interface AudioAssembler {
      * or fails, `assemble` encodes everything from them.
      */
     suspend fun encodeAhead(segments: File, into: File) {}
+
+    /**
+     * The way out when saving fails again and again (SP-9): the same samples in a WAV file, written in one pass with
+     * no codec, so it cannot hang. Must not delete the segments. `progress` gets the fraction done, from any thread.
+     */
+    suspend fun writeWav(segments: File, to: File, progress: (Double) -> Unit = {})
 }
 
 interface RecordingStore {
@@ -344,7 +350,17 @@ data class SaveProgress(
     val startedAt: Instant,
     /** The last try failed. The segments are kept, and the next try starts over. */
     val hasFailed: Boolean = false,
+    /** Tries that failed since the app started. */
+    val failures: Int = 0,
 ) {
+    /** Saving failed more than once, so trying again alone may never work. The audio is still all there. */
+    val canSaveAsWav: Boolean get() = hasFailed && failures >= FAILURES_BEFORE_WAV
+
+    companion object {
+        /** After this many failed tries, the person can keep the audio as a WAV file instead (SP-9). */
+        const val FAILURES_BEFORE_WAV = 2
+    }
+
     /** Time left, from the speed of this try so far. The same rule as `JobProgress`: nothing until it can be measured. */
     fun estimatedRemaining(now: Instant): TimeInterval? {
         val elapsed = Duration.between(startedAt, now).toMillis() / 1000.0

@@ -41,6 +41,16 @@ public actor AACAssembler: AudioAssembler {
         }.value
     }
 
+    public func writeWAV(
+        segments directory: URL,
+        to file: URL,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            try WAVWriter.write(segments: directory, to: file, progress: progress)
+        }.value
+    }
+
     private static func encode(
         segments directory: URL,
         into file: URL,

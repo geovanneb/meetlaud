@@ -49,6 +49,9 @@ class AacAssembler(private val intervalMillis: Long = 10_000) : AudioAssembler {
             }
         }
     }
+
+    override suspend fun writeWav(segments: File, to: File, progress: (Double) -> Unit) =
+        withContext(Dispatchers.IO) { WavWriter.write(segments, to, progress) }
 }
 
 /**

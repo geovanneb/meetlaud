@@ -140,7 +140,7 @@ Every item is for both apps unless it says why not (D-086). Each phase is one or
 
 The failure that started this review. A pull request of its own.
 
-**Built:** items 1 to 6. Item 7 waits for its decision.
+**Built:** items 1 to 7. The owner approved item 7 on 2026-12-04.
 
 - `SaveProgress` in both `Domain`s, and `RecordingCoordinator.saves`: every recording whose audio is not saved yet,
   with its fraction, start time, and whether the last try failed. Time left follows the same rule as `JobProgress`.
@@ -175,6 +175,13 @@ The failure that started this review. A pull request of its own.
 7. **A way out.** When encoding fails twice, offer "Save as WAV": the same samples with a WAV header, written in a
    single pass with no codec, which cannot hang. The person gets a file they can play and share through the share
    sheet, as with any export. Needs a decision: a WAV is about 170 MB an hour.
+
+   **Built (item 7):** `SaveProgress.failures` counts failed tries since the app started, and `canSaveAsWAV` is true
+   from the second. `RecordingCoordinator.saveAsWAV` asks `AudioAssembler.writeWAV` for a 44-byte header and the
+   segments as they are, into a file the screen picks in the export folder, and leaves the recording and its segments
+   alone. A not-saved recording opens from Home and Calendar (`Recording.canOpen`), and the detail screen shows its
+   `SavingCard` while it saves, or `NotSavedCard` with "Try again" and, after two failures, "Save as WAV" and the share
+   sheet.
 
 Tests: a fake assembler that reports progress and one that never finishes (unit tests on both `Domain`s); an
 `AacWriter` test with a codec that never ends the stream; a UI test of the saving card with a slow fake; a row test
@@ -221,14 +228,32 @@ recording.
    FluidAudio cannot report, the phase shows elapsed time and the lease keeps its heartbeat.
 4. **Explain Android's pauses.** When `WorkService.onTimeout` runs, the job becomes "Paused by Android · Open the app
    to continue", with a notification. Opening the app resumes it.
+
+   **Built (items 3 and 4):** `DiarizationEngine.diarize` takes `progress`. Finding the voices is 90% of the bar
+   (`DiarizationProgress.findingShare`), and grouping them is the rest. Android's ONNX engine reports after each
+   window, from the samples read over the file's length. FluidAudio reports chunks done from `prepare`, so iOS has a
+   real bar too. The coordinators pass only steps of half a percent or more to the screens, and the list badge fills
+   its ring as it does while transcribing, with time left once it can be measured. On Android, `WorkService.onTimeout`
+   pauses the service's work, posts "Paused by Android. Open the app to continue." once, and does not try to start the
+   service again from the background, which Android refuses. Opening the app starts it again for the work still held,
+   and removes the notice.
 5. **Help with battery managers.** After a job was ended by the system (`KILLED`), or before the first long job on a
    phone whose maker is known to end apps, a card explains it in one line and opens the app's battery settings. Shown
    once, and from Settings at any time. Android only: iOS has no such setting.
+
+   **Built (item 5):** `BatteryAdvice` in the app's shared features, with `SystemBatteryAdvice` in the adapters. The
+   tip shows on Home when battery optimization is on for the app (or it is restricted in the background) and either
+   the maker is known to end apps or a job was ended (`KILLED`). It opens the app's page in the system settings rather
+   than asking for the exemption, which Google Play allows only for a few kinds of apps. Closing it is remembered, and
+   Settings > General > Battery use leads to the same page.
 
 ### Phase 4. Know the phone, and set expectations before the wait
 
 1. **Threads from big cores.** Count the fastest cores from `cpufreq` (`cpuinfo_max_freq`), and use that many, at
    least 2 and at most 4. Measure the difference on a 2+6 phone before and after.
+   **Built:** `EngineThreads` reads `cpu_capacity` for each core and counts the ones with at least half of the
+   strongest core's capacity, from 2 to 4. Clock speeds are too close between big and little cores on many chips, so
+   without `cpu_capacity` it keeps half the cores. Still to measure on a 2+6 phone.
 2. **A short probe after a model is installed.** About 10 seconds of transcription on bundled speech, run once, on the
    charger or when the person opens the model. It sets `probeScore`, so the first long job already shows "about N
    minutes" and can offer to wait for a charger (D-073). This is what SP-8 measures.
@@ -239,7 +264,16 @@ recording.
    is a fraction of the size and several times faster, at some cost in accuracy. Offer it, and let the recommendation
    engine pick it when Small is measured as too slow. iOS already has Apple Speech for this role, so iOS needs no new
    model. Needs a decision and a license check (SP-6).
+   **Built:** `whisper-base` (ggml q8_0, 82 MB, MIT) in the Android catalog, at the same pinned revision as Small,
+   with quality 2 (1 for Japanese). The recommendation needed no change: Small stays the choice until it is measured
+   below `MINIMUM_SPEED_X`, then Base is the best fit and the advisor offers it (`SlowPhoneModelTest`).
 5. **A plan before a long summary,** like `TranscribePlan`: expected time, and "Summarize while charging".
+
+   **Built instead, for now:** the summary card shows the time since the model started and, while it writes, the time
+   left from its speed so far (`SummaryProgress.continuing` and `estimatedRemaining`, the same rule as `JobProgress`).
+   A plan before the start needs a known speed for the language model, which only a probe or reference speeds give.
+   Items 2 and 3 are not built: a probe score scales reference speeds, and the Android catalog has none yet. Both need
+   runs on real phones first.
 
 ### Phase 5. Diagnose without telemetry
 

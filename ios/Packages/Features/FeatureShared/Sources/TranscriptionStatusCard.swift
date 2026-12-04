@@ -102,7 +102,7 @@ public struct TranscriptionStatusCard: View {
         return [elapsed, L10n.Feedback.remaining(Self.format(left))].joined(separator: " · ")
     }
 
-    static func format(_ seconds: TimeInterval) -> String {
+    public static func format(_ seconds: TimeInterval) -> String {
         Duration.seconds(max(0, seconds.rounded())).formatted(
             .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2),
         )
@@ -146,8 +146,8 @@ public extension JobProgress {
     /// A badge for a list row: a ring that fills while text is being written, and a symbol while waiting.
     @MainActor var badge: StatusBadge {
         switch phase {
-        case .transcribing: StatusBadge(statusText, tone: .working, fraction: fraction)
-        case .preparing, .separatingSpeakers: StatusBadge(statusText, tone: .working)
+        case .transcribing, .separatingSpeakers: StatusBadge(statusText, tone: .working, fraction: fraction)
+        case .preparing: StatusBadge(statusText, tone: .working)
         case .queued: StatusBadge(statusText, tone: .waiting, symbol: "hourglass")
         case .waitingForDevice: StatusBadge(statusText, tone: .attention, symbol: "thermometer.medium")
         case .waitingForPower: StatusBadge(statusText, tone: .attention, symbol: "bolt.fill")

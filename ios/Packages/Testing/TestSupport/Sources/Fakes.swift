@@ -291,6 +291,18 @@ public final class FakeAssembler: AudioAssembler, @unchecked Sendable {
     public func encodeAhead(segments directory: URL, into _: URL) async {
         encodingAhead.append(directory)
     }
+
+    /// The WAV files it was asked to write.
+    public private(set) var wavFiles: [URL] = []
+
+    public func writeWAV(
+        segments _: URL,
+        to file: URL,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws {
+        wavFiles.append(file)
+        progress(1)
+    }
 }
 
 public final class FakeAudioProcessor: AudioProcessor, @unchecked Sendable {

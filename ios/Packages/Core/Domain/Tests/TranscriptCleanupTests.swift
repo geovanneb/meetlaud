@@ -72,9 +72,9 @@ struct JobProgressTests {
         #expect(preparing.estimatedRemaining(at: start.addingTimeInterval(30)) == nil)
     }
 
-    @Test func `only transcribing has a fraction worth a bar`() {
+    @Test func `transcribing and separating voices have a fraction worth a bar`() {
         #expect(JobProgress(phase: .transcribing, fraction: 0.3).isMeasurable)
         #expect(!JobProgress(phase: .preparing, fraction: 0).isMeasurable)
-        #expect(!JobProgress(phase: .separatingSpeakers, fraction: 1).isMeasurable)
+        #expect(JobProgress(phase: .separatingSpeakers, fraction: 0.4).isMeasurable)
     }
 }

@@ -49,4 +49,22 @@ final class ParityScreens: XCTestCase {
         sleep(2)
         try shoot("recorder-saving")
     }
+
+    /// A save that keeps failing: the recording opens to what can be done, and offers its audio as a WAV (SP-9).
+    func testRecordingNotSaved() throws {
+        app.terminate()
+        app.launchArguments.append("--failing-save")
+        app.launch()
+        app.buttons["home.record"].tapWhenReady()
+        app.buttons["recorder.stop"].tapWhenReady()
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Not saved yet'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        row.tapWhenReady()
+        XCTAssertTrue(app.descendants(matching: .any)["recording.notSaved"].waitForExistence(timeout: 5))
+        app.buttons["notSaved.retry"].tapWhenReady()
+        app.buttons["notSaved.saveWAV"].tapWhenReady()
+        XCTAssertTrue(app.buttons["notSaved.shareWAV"].waitForExistence(timeout: 5))
+        try shoot("recording-not-saved")
+    }
 }

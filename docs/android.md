@@ -34,7 +34,7 @@ What keeps the two apps from drifting:
 
 | Job | Engine | Model |
 |---|---|---|
-| Transcription | whisper.cpp | Whisper Small (q8) or Turbo (q5) |
+| Transcription | whisper.cpp | Whisper Small (q8) or Turbo (q5), and Base (q8) for slow phones (SP-9) |
 | Chat and summaries | llama.cpp | Qwen 3.5 2B (Q4_K_M) |
 | Search | llama.cpp | Qwen3 Embedding 0.6B (Q8). iOS uses the system's models; Android has none |
 | Speaker separation and voice prints | ONNX Runtime | pyannote segmentation 3.0 with WeSpeaker ResNet34-LM |

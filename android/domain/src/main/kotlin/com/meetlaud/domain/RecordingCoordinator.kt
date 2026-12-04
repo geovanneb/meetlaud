@@ -237,12 +237,24 @@ class RecordingCoordinator(
         return recovered
     }
 
+    /**
+     * Writes the recording's audio as a WAV file the person can keep and share, after saving failed more than once.
+     * The recording stays as it is, with its segments, so a later version or a later try can still save it.
+     */
+    suspend fun saveAsWav(id: RecordingID, to: File) {
+        val segments = isolated {
+            if (id == current?.id || !files.hasSegments(id)) throw RecordingException(RecordingError.NO_ACTIVE_RECORDING)
+            files.segmentsDirectory(id)
+        }
+        assembler.writeWav(segments, to)
+    }
+
     // MARK: - Saving
 
     /** Encodes the segments into the final file, with progress for the screens and the system. */
     private suspend fun save(recording: Recording): TimeInterval {
         val id = recording.id
-        setSave(id, SaveProgress(startedAt = now()))
+        setSave(id, SaveProgress(startedAt = now(), failures = saving.value[id]?.failures ?: 0))
         return assembler.assemble(files.segmentsDirectory(id), files.audioFile(id)) { fraction ->
             scope.launch { report(fraction, id) }
         }
@@ -259,7 +271,7 @@ class RecordingCoordinator(
 
     private fun markFailed(id: RecordingID) {
         val progress = saving.value[id] ?: SaveProgress(startedAt = now())
-        setSave(id, progress.copy(hasFailed = true))
+        setSave(id, progress.copy(hasFailed = true, failures = progress.failures + 1))
     }
 
     private fun setSave(id: RecordingID, progress: SaveProgress?) {

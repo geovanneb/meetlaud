@@ -1,5 +1,6 @@
 import DesignSystem
 import Domain
+import FeatureShared
 import Localization
 import SwiftUI
 import UIKit
@@ -62,6 +63,16 @@ struct SummaryDocument: View {
                     .font(.dsMeta)
                     .foregroundStyle(Color.dsSecondaryText)
                     .accessibilityIdentifier("summary.status")
+                // On a slow phone a long summary takes many minutes: the time is what shows it is still going (SP-9).
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    if let line = Self.timing(progress, at: context.date) {
+                        Text(line)
+                            .font(.dsNote.monospacedDigit())
+                            .foregroundStyle(Color.dsSecondaryText)
+                            .contentTransition(.numericText())
+                            .accessibilityIdentifier("summary.timing")
+                    }
+                }
                 // The model here needs the app in front, and a long summary outlasts the screen's timeout (D-047).
                 Text(L10n.Summary.keepsScreenOn)
                     .font(.dsNote)
@@ -75,6 +86,14 @@ struct SummaryDocument: View {
             .secondaryAction(.regular)
         }
         .dsCard()
+    }
+
+    /// Time since the model started on it, and the time left once the writing speed can be measured.
+    static func timing(_ progress: SummaryProgress, at now: Date) -> String? {
+        guard let started = progress.startedAt else { return nil }
+        let elapsed = L10n.Feedback.elapsed(TranscriptionStatusCard.format(now.timeIntervalSince(started)))
+        guard let left = progress.estimatedRemaining(at: now) else { return elapsed }
+        return [elapsed, L10n.Feedback.remaining(TranscriptionStatusCard.format(left))].joined(separator: " · ")
     }
 
     private static func status(_ progress: SummaryProgress) -> String {

@@ -1,6 +1,8 @@
 package com.meetlaud.app
 
+import com.meetlaud.app.feature.shared.LocalRecordingSaveActions
 import com.meetlaud.app.feature.shared.LocalRecordingSaves
+import com.meetlaud.app.feature.shared.RecordingSaveActions
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -72,11 +74,14 @@ class MainActivity : ComponentActivity() {
         container.authenticator.activity = this
         val composition = Composition(container)
         if (savedInstanceState == null) handle(intent)
+        val recorder = container.recorder
+        val saveActions = RecordingSaveActions(retry = recorder::recover, saveAsWav = recorder::saveAsWav)
         setContent {
             CompositionLocalProvider(
                 LocalRouter provides container.router,
                 LocalPreferences provides container.preferences,
                 LocalRecordingSaves provides container.recorder.saves,
+                LocalRecordingSaveActions provides saveActions,
             ) {
                 val theme = rememberPreference(ThemePreferences.KEY, AppTheme.SYSTEM.raw)
                 MeetlaudTheme(AppTheme.from(theme.value)) {

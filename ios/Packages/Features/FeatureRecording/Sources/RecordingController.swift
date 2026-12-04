@@ -178,6 +178,11 @@ public final class RecordingController {
         }
     }
 
+    /// The way out when saving keeps failing: the same audio as a WAV file, for the person to share or keep (SP-9).
+    public func saveAsWAV(_ id: RecordingID, to file: URL) async throws {
+        try await coordinator.saveAsWAV(id, to: file)
+    }
+
     public func dismissRecoveryNotice() {
         recoveredCount = 0
     }

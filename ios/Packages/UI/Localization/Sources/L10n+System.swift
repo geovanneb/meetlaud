@@ -65,6 +65,14 @@ public extension L10n {
         public static var notifyEvents: String { text("system.notify_events") }
         public static var notifyNote: String { text("system.notify_note") }
         public static var transcriptReadyTitle: String { text("system.transcript_ready_title") }
+        /// Android only: the system ended long work at its daily limit for background work (SP-9).
+        public static var workPausedTitle: String { text("system.work_paused_title") }
+        /// Android only: the tip about the phone's battery manager, on Home and in Settings (SP-9).
+        public static var batteryTitle: String { text("system.battery_title") }
+        public static var batteryMessage: String { text("system.battery_message") }
+        public static var batteryOpen: String { text("system.battery_open") }
+        public static var batteryHide: String { text("system.battery_hide") }
+        public static var batterySettings: String { text("system.battery_settings") }
         public static var eventReminderTitle: String { text("system.event_reminder_title") }
         public static var themeTitle: String { text("system.theme_title") }
         public static var themeSystem: String { text("system.theme_system") }

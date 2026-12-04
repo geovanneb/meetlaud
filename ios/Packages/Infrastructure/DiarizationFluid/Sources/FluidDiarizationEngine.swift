@@ -29,7 +29,11 @@ public actor FluidDiarizationEngine: DiarizationEngine {
         try Data(Repo.diarizer.revision.utf8).write(to: marker, options: .atomic)
     }
 
-    public func diarize(file: URL, speakers: SpeakerCount) async throws -> [SpeakerTurn] {
+    public func diarize(
+        file: URL,
+        speakers: SpeakerCount,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws -> [SpeakerTurn] {
         guard let models else { throw TranscriptionError.modelNotInstalled }
         let config = Self.config(for: speakers)
         // Read once. Finding the voices is the slow part, and grouping them again costs a fraction of a second.
@@ -39,10 +43,19 @@ public actor FluidDiarizationEngine: DiarizationEngine {
         defer { source.cleanup() }
         let manager = OfflineDiarizerManager(config: config)
         manager.initialize(models: models)
-        let prepared = try await manager.prepare(audioSource: source)
+        let prepared = try await manager.prepare(audioSource: source) { done, total in
+            if total > 0 {
+                progress(DiarizationProgress.findingShare * min(Double(done) / Double(total), 1))
+            }
+        }
         let found = try Self.turns(manager.cluster(prepared))
-        guard speakers == .automatic else { return found }
-        return try Self.moreDistinctVoices(than: found, in: prepared, models: models)
+        guard speakers == .automatic else {
+            progress(1)
+            return found
+        }
+        let best = try Self.moreDistinctVoices(than: found, in: prepared, models: models)
+        progress(1)
+        return best
     }
 
     /// The automatic count can merge people whose voices are plainly apart (SP-3). Tries one more speaker at a time,

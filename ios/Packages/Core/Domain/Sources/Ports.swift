@@ -29,6 +29,14 @@ public protocol AudioAssembler: Sendable {
     /// after Stop has only the last minute left (D-087). The segments stay the source of truth: if this work is lost
     /// or fails, `assemble` encodes everything from them.
     func encodeAhead(segments directory: URL, into file: URL) async
+
+    /// The way out when saving fails again and again (SP-9): the same samples in a WAV file, written in one pass with
+    /// no codec, so it cannot hang. Must not delete the segments. `progress` gets the fraction done, from any thread.
+    func writeWAV(
+        segments directory: URL,
+        to file: URL,
+        progress: @escaping @Sendable (Double) -> Void,
+    ) async throws
 }
 
 public extension AudioAssembler {

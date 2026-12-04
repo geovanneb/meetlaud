@@ -36,11 +36,22 @@ public struct SaveProgress: Hashable, Sendable {
     public var startedAt: Date
     /// The last try failed. The segments are kept, and the next try starts over.
     public var hasFailed: Bool
+    /// Tries that failed since the app started.
+    public var failures: Int
 
-    public init(fraction: Double = 0, startedAt: Date, hasFailed: Bool = false) {
+    /// After this many failed tries, the person can keep the audio as a WAV file instead (SP-9).
+    public static let failuresBeforeWAV = 2
+
+    public init(fraction: Double = 0, startedAt: Date, hasFailed: Bool = false, failures: Int = 0) {
         self.fraction = fraction
         self.startedAt = startedAt
         self.hasFailed = hasFailed
+        self.failures = failures
+    }
+
+    /// Saving failed more than once, so trying again alone may never work. The audio is still all there.
+    public var canSaveAsWAV: Bool {
+        hasFailed && failures >= Self.failuresBeforeWAV
     }
 
     /// Time left, from the speed of this try so far. The same rule as `JobProgress`: nothing until it can be measured.

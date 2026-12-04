@@ -44,6 +44,26 @@ final class RecorderTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["screen.detail"].waitForExistence(timeout: 15))
     }
 
+    func testAFailedSaveOpensWithAWayToKeepTheAudio() {
+        app.terminate()
+        app.launchArguments.append("--failing-save")
+        app.launch()
+        startRecording()
+        app.buttons["recorder.stop"].tapWhenReady()
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Not saved yet'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "A failed save is listed as not saved yet")
+        row.tapWhenReady()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["recording.notSaved"].waitForExistence(timeout: 5),
+            "It opens to what can be done, not to an empty recording",
+        )
+        // One more failed try, and the audio can be kept as a WAV.
+        app.buttons["notSaved.retry"].tapWhenReady()
+        app.buttons["notSaved.saveWAV"].tapWhenReady()
+        XCTAssertTrue(app.buttons["notSaved.shareWAV"].waitForExistence(timeout: 5))
+    }
+
     func testMinimizeShowsThePillAndRecordingContinues() {
         startRecording()
         app.buttons["recorder.minimize"].tapWhenReady()

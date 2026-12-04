@@ -69,6 +69,8 @@ import com.meetlaud.app.feature.shared.Sharing
 import com.meetlaud.app.infra.archive.LibraryArchive
 import com.meetlaud.app.infra.system.SystemAuthenticator
 import com.meetlaud.app.infra.system.SystemNotifier
+import com.meetlaud.app.infra.system.SystemBatteryAdvice
+import com.meetlaud.app.feature.shared.BatteryAdvice
 import com.meetlaud.app.localization.L10n
 import com.meetlaud.domain.NotificationPreferences
 import java.util.UUID
@@ -165,7 +167,8 @@ class AppContainer(context: Context, showcase: Boolean, slowSave: Boolean = fals
         engines = { runtime -> runners(runtime) as? com.meetlaud.domain.TranscriptionEngine },
     )
     val transcription = TranscriptionCenter(transcriptions, modelManager, scope)
-    val home = HomeModel(store, calendar, calendarChoices, scope)
+    // The showcase is for screenshots, which never show a tip about this phone's battery.
+    val home = HomeModel(store, calendar, calendarChoices, scope, if (showcase) BatteryAdvice.None else SystemBatteryAdvice(context, store, preferences))
     val libraryService = LibraryService(store, files, MediaAudioProcessor())
     val library = LibraryController(libraryService, store, preferences, context, scope)
     val recordingCoordinator = RecordingCoordinator(
@@ -253,6 +256,8 @@ class AppContainer(context: Context, showcase: Boolean, slowSave: Boolean = fals
         isForeground = active
         scope.launch {
             if (active) {
+                // Work that Android paused at its time limit goes on now that the person is here (SP-9).
+                ForegroundWork.resume()
                 // A save that failed, or that Android stopped, gets another try each time the person comes back.
                 recorder.recover()
                 transcriptions.retryHeld()
