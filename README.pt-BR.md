@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-<a href="https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511"><img alt="Baixar na App Store" src="https://tools.applemarketingtools.com/api/badges/download-on-the-app-store/black/pt-br?size=250x83" height="54"></a>
+<a href="https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511"><img alt="Baixar na App Store" src="docs/assets/app-store-badge.svg" height="54"></a>
 <a href="https://play.google.com/store/apps/details?id=com.meetlaud.app"><img alt="Disponível no Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/pt-br_badge_web_generic.png" height="80"></a>
 </p>
 
