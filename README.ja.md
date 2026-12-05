@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+<a href="https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511"><img alt="App Store からダウンロード" src="https://tools.applemarketingtools.com/api/badges/download-on-the-app-store/black/ja-jp?size=250x83" height="54"></a>
 <a href="https://play.google.com/store/apps/details?id=com.meetlaud.app"><img alt="Google Play で手に入れよう" src="https://play.google.com/intl/en_us/badges/static/images/badges/ja_badge_web_generic.png" height="80"></a>
 </p>
 
@@ -36,7 +37,7 @@ Meetlaud は会議を録音し、文字に起こし、誰が何を話したか�
 
 <p align="center"><sub>画像の会議と人物は架空のものです。画像は英語表示ですが、アプリは日本語にも対応しています。画像は iPhone 版ですが、Android 版も同じ画面です。</sub></p>
 
-> **ステータス: Android 版 1.0 を公開中。** Android 版の Meetlaud は [Google Play](https://play.google.com/store/apps/details?id=com.meetlaud.app) で入手できます。iPhone と iPad のアプリはまだ App Store にありません。自分でビルドする(「自分でビルドする」を参照)か、[Releases](../../releases) ページの署名なしビルドをインストールできます。次は公開 TestFlight と App Store を予定しています。
+> **ステータス: App Store と Google Play で 1.1 を公開中。** iPhone と iPad 版は [App Store](https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511)、Android 版は [Google Play](https://play.google.com/store/apps/details?id=com.meetlaud.app) で入手できます。自分でビルドする(「自分でビルドする」を参照)か、[Releases](../../releases) ページのビルドをインストールすることもできます。
 
 ## なぜ Meetlaud なのか
 

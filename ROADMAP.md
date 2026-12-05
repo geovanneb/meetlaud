@@ -17,7 +17,8 @@ Every 1.0 feature is built, on iPhone and on Android. What is left is proving it
 - [ ] Android's counterparts of the iOS extras: Home Screen widgets, a Quick Settings tile, app shortcuts, and system search
 - [ ] The Get Things Done connector on Android
 - [x] Android on [Google Play](https://play.google.com/store/apps/details?id=com.meetlaud.app)
-- [ ] Public TestFlight, then the App Store with the "no data collected" label
+- [x] iPhone and iPad on the [App Store](https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511), with the "Data Not Collected" label
+- [ ] Public TestFlight, for testing new versions before they reach the App Store
 
 ## Next
 

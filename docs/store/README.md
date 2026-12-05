@@ -132,6 +132,8 @@ before they can publish to production. Accounts created earlier, and organizatio
 
 # App Store listing
 
+The live listing: [Meetlaud on the App Store](https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511).
+
 The listing text lives in [`fastlane/metadata/ios`](../../fastlane/metadata/ios) and the pictures in
 `fastlane/screenshots/ios`, in the layout fastlane `deliver` reads (pass `--metadata_path` and `--screenshots_path`):
 
