@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-<a href="https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511"><img alt="Descargar en el App Store" src="docs/assets/app-store-badge.svg" height="54"></a>
-<a href="https://play.google.com/store/apps/details?id=com.meetlaud.app"><img alt="Disponible en Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/es_badge_web_generic.png" height="80"></a>
+<a href="https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511"><img alt="Descargar en el App Store" src="docs/assets/app-store-badge.svg" width="162" align="middle"></a>
+<a href="https://play.google.com/store/apps/details?id=com.meetlaud.app"><img alt="Disponible en Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/es_badge_web_generic.png" height="80" align="middle"></a>
 </p>
 
 Meetlaud graba tus reuniones, las transcribe, te dice quién dijo qué, escribe el resumen y responde a tus preguntas sobre ellas. Todo funciona en tu teléfono: iPhone, iPad o Android.
