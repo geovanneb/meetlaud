@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+<a href="https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511"><img alt="Baixar na App Store" src="https://tools.applemarketingtools.com/api/badges/download-on-the-app-store/black/pt-br?size=250x83" height="54"></a>
 <a href="https://play.google.com/store/apps/details?id=com.meetlaud.app"><img alt="Disponível no Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/pt-br_badge_web_generic.png" height="80"></a>
 </p>
 
@@ -36,7 +37,7 @@ O Meetlaud grava suas reuniões, transcreve, mostra quem disse o quê, escreve o
 
 <p align="center"><sub>As imagens usam reuniões e pessoas fictícias. O app está em inglês nas imagens e também fala português. As imagens são do app de iPhone; o de Android tem as mesmas telas.</sub></p>
 
-> **Status: 1.0 no Android.** O Meetlaud para Android está no [Google Play](https://play.google.com/store/apps/details?id=com.meetlaud.app). O app para iPhone e iPad ainda não está na App Store. Você pode compilar você mesmo (veja "Compile você mesmo") ou instalar a build sem assinatura da página de [Releases](../../releases). Um TestFlight público e a App Store vêm a seguir.
+> **Status: 1.1 na App Store e no Google Play.** O Meetlaud está na [App Store](https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511) para iPhone e iPad, e no [Google Play](https://play.google.com/store/apps/details?id=com.meetlaud.app) para Android. Você também pode compilar você mesmo (veja "Compile você mesmo") ou instalar uma build da página de [Releases](../../releases).
 
 ## Por que o Meetlaud
 
