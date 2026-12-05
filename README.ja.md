@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-<a href="https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511"><img alt="App Store からダウンロード" src="docs/assets/app-store-badge.svg" height="54"></a>
-<a href="https://play.google.com/store/apps/details?id=com.meetlaud.app"><img alt="Google Play で手に入れよう" src="https://play.google.com/intl/en_us/badges/static/images/badges/ja_badge_web_generic.png" height="80"></a>
+<a href="https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511"><img alt="App Store からダウンロード" src="docs/assets/app-store-badge.svg" width="162" align="middle"></a>
+<a href="https://play.google.com/store/apps/details?id=com.meetlaud.app"><img alt="Google Play で手に入れよう" src="https://play.google.com/intl/en_us/badges/static/images/badges/ja_badge_web_generic.png" height="80" align="middle"></a>
 </p>
 
 Meetlaud は会議を録音し、文字に起こし、誰が何を話したかを示し、要約を書き、会議についての質問に答えます。すべてスマートフォンの中で動きます。iPhone、iPad、Android に対応しています。
