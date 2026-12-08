@@ -104,32 +104,11 @@ struct Services {
         )
     }
 
-    private static func seedTranscript(
-        of recording: Recording,
-        transcripts: FakeTranscriptStore,
-        speakers: FakeSpeakerStore,
-    ) async {
-        let first = Speaker(recordingID: recording.id, number: 1, embedding: [1, 0], talkTime: 60)
-        let second = Speaker(recordingID: recording.id, number: 2, embedding: [0, 1], talkTime: 4)
-        let hello = TranscriptSegment(
-            recordingID: recording.id, start: 0, end: 4, text: "Shall we start?", speaker: first.id.uuidString,
-        )
-        let reply = TranscriptSegment(
-            recordingID: recording.id, start: 4, end: 8, text: "Yes, let us.", speaker: second.id.uuidString,
-        )
-        let job = TranscriptionJob(recordingID: recording.id, modelID: "fake-small", language: "en")
-        try? await transcripts.append([hello, reply], job: job)
-        await transcripts.deleteJob(for: recording.id)
-        await transcripts.save(Transcript(
-            recordingID: recording.id, modelID: "fake-small", language: "en", isComplete: true,
-        ))
-        await speakers.saveSpeakers([first, second], assignments: [:], for: recording.id)
-    }
-
     private static func seed(
         _ store: InMemoryRecordingStore,
         transcripts: FakeTranscriptStore,
         speakers: FakeSpeakerStore,
+        oneVoice: Bool,
     ) async {
         let now = Date()
         let folder = Folder(name: "Clients", createdAt: now)
@@ -144,7 +123,7 @@ struct Services {
             title: "Old draft", createdAt: now.addingTimeInterval(-9000), duration: 60, deletedAt: now,
         ))
         await store.insert(Marker(recordingID: sales.id, time: 75, kind: .note, text: "Pricing decision"))
-        await seedTranscript(of: sales, transcripts: transcripts, speakers: speakers)
+        await seedTranscript(of: sales, transcripts: transcripts, speakers: speakers, oneVoice: oneVoice)
     }
 
     /// A work and a personal calendar. The personal event appears only with `--two-calendars`, so other tests keep
@@ -217,7 +196,8 @@ struct Services {
                 )
             }
         } else if arguments.contains("--seed-library") {
-            Task { await seed(store, transcripts: transcripts, speakers: speakers) }
+            let oneVoice = arguments.contains("--one-voice")
+            Task { await seed(store, transcripts: transcripts, speakers: speakers, oneVoice: oneVoice) }
         }
         // A save slow enough to see its card, as a long meeting on a slow phone is.
         let assembler = FakeAssembler()
@@ -285,6 +265,43 @@ struct Services {
 }
 
 /// Whether a language model may run right now.
+/// The seeded transcript, outside the struct's body to keep it readable.
+extension Services {
+    /// Two voices. With `oneVoice`, a single voice that a saved voice print recognized, as a meeting of one.
+    private static func seedTranscript(
+        of recording: Recording,
+        transcripts: FakeTranscriptStore,
+        speakers: FakeSpeakerStore,
+        oneVoice: Bool,
+    ) async {
+        let person = Person(name: "Ana", createdAt: .now)
+        let first = oneVoice
+            ? Speaker(
+                recordingID: recording.id, number: 1, name: person.name, personID: person.id, isSuggested: true,
+                embedding: [1, 0], talkTime: 60,
+            )
+            : Speaker(recordingID: recording.id, number: 1, embedding: [1, 0], talkTime: 60)
+        let second = Speaker(recordingID: recording.id, number: 2, embedding: [0, 1], talkTime: 4)
+        let hello = TranscriptSegment(
+            recordingID: recording.id, start: 0, end: 4, text: "Shall we start?", speaker: first.id.uuidString,
+        )
+        let reply = TranscriptSegment(
+            recordingID: recording.id, start: 4, end: 8, text: "Yes, let us.",
+            speaker: (oneVoice ? first : second).id.uuidString,
+        )
+        let job = TranscriptionJob(recordingID: recording.id, modelID: "fake-small", language: "en")
+        try? await transcripts.append([hello, reply], job: job)
+        await transcripts.deleteJob(for: recording.id)
+        await transcripts.save(Transcript(
+            recordingID: recording.id, modelID: "fake-small", language: "en", isComplete: true,
+        ))
+        if oneVoice {
+            await speakers.insert(person)
+        }
+        await speakers.saveSpeakers(oneVoice ? [first] : [first, second], assignments: [:], for: recording.id)
+    }
+}
+
 final class GenerationGate: @unchecked Sendable {
     // Unchecked because every property is guarded by the lock. Writes must happen in order on the main actor, so an
     // actor here would let a late write win.

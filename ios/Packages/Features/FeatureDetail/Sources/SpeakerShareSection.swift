@@ -43,7 +43,11 @@ struct SpeakerShareSection: View {
                 shares(stats)
             } else if canRedetect {
                 // No voices at all is not "one voice": separation never ran, or failed, and says so.
-                oneVoice(stats.isEmpty)
+                if stats.isEmpty || model.speakersFailed {
+                    oneVoice(stats.isEmpty)
+                } else {
+                    singleVoice
+                }
             }
         }
         .padding(.horizontal, Spacing.medium)
@@ -116,6 +120,82 @@ struct SpeakerShareSection: View {
         .dsCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("summary.speakersOne")
+    }
+
+    /// One voice. The automatic count can hear a whole room as one person (SP-3), and the fix is the count, so the
+    /// card asks for it right here instead of behind a button. When that voice was recognized, its name shows, so a
+    /// saved voice print is seen to work even in a meeting of one.
+    private var singleVoice: some View {
+        VStack(alignment: .leading, spacing: Spacing.compact) {
+            if let speaker = model.speakers.first, speaker.name != nil {
+                recognized(speaker)
+            } else {
+                Label(L10n.Detail.speakersOne, systemImage: "person.wave.2")
+                    .font(.dsHeading)
+                    .foregroundStyle(Color.dsPrimaryText)
+            }
+            Text(L10n.Detail.speakersCountTitle)
+                .font(.dsMeta)
+                .foregroundStyle(Color.dsSecondaryText)
+            // Stacked when large text leaves no room for a row.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.small, content: countButtons)
+                VStack(alignment: .leading, spacing: Spacing.small, content: countButtons)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .dsCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("summary.speakersOne")
+    }
+
+    @ViewBuilder private func countButtons() -> some View {
+        ForEach(Self.quickCounts, id: \.self) { count in
+            Button {
+                redetect(.exactly(count))
+            } label: {
+                Text(verbatim: "\(count)")
+                    .monospacedDigit()
+                    .frame(minWidth: Spacing.large)
+            }
+            .secondaryAction(.regular)
+            .accessibilityLabel(L10n.Detail.speakersCountPeople(count))
+            .accessibilityIdentifier("summary.speakersCount.\(count)")
+        }
+        Button(L10n.Library.more) { isChoosingCount = true }
+            .secondaryAction(.regular)
+            .accessibilityIdentifier("summary.speakersRedetect")
+    }
+
+    /// The counts most meetings have. The rest, and letting the model decide, are under More.
+    private static let quickCounts = [2, 3, 4]
+
+    private func recognized(_ speaker: Speaker) -> some View {
+        Button {
+            selected = speaker
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+                Label(model.name(of: speaker), systemImage: "person.wave.2")
+                    .font(.dsHeading)
+                    .foregroundStyle(Color.dsPrimaryText)
+                if speaker.isSuggested {
+                    Text(L10n.People.suggested)
+                        .font(.dsBadge)
+                        .foregroundStyle(Color.dsAction)
+                }
+                Spacer(minLength: Spacing.small)
+                Image(systemName: "chevron.right")
+                    .font(.dsBadge)
+                    .foregroundStyle(Color.dsSecondaryText)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(speaker.isSuggested
+            ? "\(model.name(of: speaker)), \(L10n.People.suggested)" : model.name(of: speaker))
+        .accessibilityHint(L10n.Transcript.edit)
+        .accessibilityIdentifier("summary.speakerRecognized")
     }
 
     private func oneVoiceText(_ none: Bool) -> some View {
