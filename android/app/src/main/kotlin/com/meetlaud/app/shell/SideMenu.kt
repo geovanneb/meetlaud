@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,13 +45,16 @@ import com.meetlaud.app.localization.L10n
 import com.meetlaud.app.routing.Destination
 
 @Composable
-fun SideMenu(selected: Destination, onSelect: (Destination) -> Unit, onSearch: () -> Unit) {
+fun SideMenu(selected: Destination, onSelect: (Destination) -> Unit, onClose: () -> Unit, onSearch: () -> Unit) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = Spacing.small).padding(top = Spacing.medium),
         verticalArrangement = Arrangement.spacedBy(Spacing.xSmall),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            MeetlaudMark(modifier = Modifier.padding(start = Spacing.medium))
+            // The logo sits where the menu button was, so a tap on it closes the menu again.
+            PlainButton(onClose, Modifier.heightIn(min = TapTarget).testTag("drawer.close"), label = L10n.Nav.closeMenu) {
+                MeetlaudMark(modifier = Modifier.padding(horizontal = Spacing.medium))
+            }
             Spacer(Modifier.weight(1f))
             PlainButton(onSearch, Modifier.size(TapTarget).testTag("drawer.search"), label = L10n.Library.search) {
                 Spacer(Modifier.weight(1f))

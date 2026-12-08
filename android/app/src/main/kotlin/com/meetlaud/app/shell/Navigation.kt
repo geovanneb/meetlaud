@@ -59,7 +59,10 @@ fun NavigationBar(
             when {
                 leading != null -> leading()
                 chrome.onBack != null -> GlassCircleButton("chevron.left", com.meetlaud.app.localization.PlatformText.back, Modifier.testTag("nav.back"), onClick = chrome.onBack)
-                chrome.onMenu != null -> GlassCircleButton("line.3.horizontal.decrease", L10n.Nav.openMenu, Modifier.testTag("drawer.toggle"), onClick = chrome.onMenu)
+                // A thumb reaching for the corner often lands beside the circle, as on iOS (MenuButton).
+                chrome.onMenu != null -> GlassCircleButton(
+                    "line.3.horizontal.decrease", L10n.Nav.openMenu, Modifier.testTag("drawer.toggle"), reach = Spacing.medium, onClick = chrome.onMenu,
+                )
             }
         }
         if (title != null) {
