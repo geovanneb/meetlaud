@@ -58,6 +58,28 @@ final class SpeakersTests: XCTestCase {
         XCTAssertTrue(chip("Speaker 2").exists)
     }
 
+    /// A meeting of one. The voice a saved print recognized shows its name, so the print is seen to work, and the
+    /// card asks how many people spoke, since the automatic count can hear a whole room as one voice.
+    func testOneVoiceShowsTheRecognizedNameAndAsksForTheCount() {
+        app.terminate()
+        app.launchArguments.append("--one-voice")
+        app.launch()
+        openTranscript()
+        app.segmentedControls["detail.tabs"].buttons.element(boundBy: 0).tapWhenReady()
+        XCTAssertTrue(app.descendants(matching: .any)["summary.speakersOne"].waitForExistence(timeout: 3))
+        let name = app.buttons["summary.speakerRecognized"]
+        XCTAssertTrue(name.exists)
+        XCTAssertTrue(name.label.contains("Ana"), name.label)
+        XCTAssertTrue(app.buttons["summary.speakersCount.2"].isHittable)
+        XCTAssertTrue(app.buttons["summary.speakersRedetect"].isHittable)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "one-voice"
+        shot.lifetime = .keepAlways
+        add(shot)
+        name.tap()
+        XCTAssertTrue(app.textFields["speaker.name"].waitForExistence(timeout: 3), "The name opens its sheet")
+    }
+
     func testRenamingASpeaker() {
         openTranscript()
         openFirstSpeaker()
