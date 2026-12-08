@@ -160,7 +160,10 @@ class AskCoordinator(
                 return message.copy(state = AnswerState.NO_BASIS)
             }
             language.prepare(turn.model.first, turn.model.second)
-            val request = AskPrompts.answer(turn.question, excerpts, turn.history, conversations.memories(), profile(), turn.skill)
+            val memories = conversations.memories()
+            val request = AskPrompts.answer(turn.question, excerpts, turn.history, memories, profile(), turn.skill)
+            // The answer's numbers count the memories too, after the meetings' lines.
+            excerpts = AskPrompts.sources(excerpts, memories)
             if (!canRun()) throw CancellationException()
             var stopped = false
             language.generate(request).takeWhile { !stopped }.collect { chunk ->
@@ -316,10 +319,11 @@ internal class AskRetriever(
 
     /** A passage lasts about a minute, and the link should land on the phrase that matters (D-057). */
     suspend fun located(citations: List<Citation>, body: String, excerpts: List<AskExcerpt>): List<Citation> = citations.map { citation ->
-        val end = excerpts.firstOrNull { it.recordingID == citation.recordingID && it.time == citation.time && it.text == citation.excerpt }?.end
+        val recordingID = citation.recordingID ?: return@map citation
+        val end = excerpts.firstOrNull { it.recordingID == recordingID && it.time == citation.time && it.text == citation.excerpt }?.end
             ?: return@map citation
-        val passage = transcripts.segments(citation.recordingID).filter { it.start >= citation.time && it.start < end }
-        val people = speakers.speakers(citation.recordingID)
+        val passage = transcripts.segments(recordingID).filter { it.start >= citation.time && it.start < end }
+        val people = speakers.speakers(recordingID)
         val claim = CitationLocator.claim(citation.number, body)
         val segment = CitationLocator.phrase(claim, passage) ?: return@map citation
         citation.copy(time = segment.start, excerpt = KnowledgeChunker.speakerLine(segment, people))

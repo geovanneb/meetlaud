@@ -136,6 +136,24 @@ struct AskCoordinatorTests {
         #expect(prompt.contains("[1] Hello We move the launch to March"))
     }
 
+    /// Memories used to sit outside the numbered sources, so an answer from one cited an unrelated meeting.
+    @Test func `an answer that comes from memory cites the memory, not a meeting`() async throws {
+        let harness = AskHarness()
+        let id = try await harness.addRecording(lines: ["Hello", "We move the launch to March"])
+        await harness.conversations.save(MemoryItem(text: "The budget code is X42", createdAt: .now))
+        await harness.language.setAnswers(["The budget code is X42 [2]."])
+
+        let (message, _) = await harness.ask("What is the budget code?", scope: .recording(id))
+
+        #expect(message?.state == .complete)
+        #expect(message?.body == "The budget code is X42 [1].")
+        let citation = try #require(message?.citations.first)
+        #expect(citation.isMemory)
+        #expect(citation.excerpt == "The budget code is X42")
+        let prompt = try #require(await harness.language.requests.first?.prompt)
+        #expect(prompt.contains("[2] (Saved by the reader) The budget code is X42"))
+    }
+
     @Test func `the question and the answer are both saved, and the chat gets a title`() async throws {
         let harness = AskHarness()
         let id = try await harness.addRecording(lines: ["Hello"])
@@ -268,8 +286,8 @@ struct AskCoordinatorTests {
         #expect(await harness.language.prepares == 0)
 
         _ = await harness.ask("Who leads sales?", scope: .recording(id))
-        let system = try #require(await harness.language.requests.first?.system)
-        #expect(system.contains("Ana leads sales"))
+        let prompt = try #require(await harness.language.requests.first?.prompt)
+        #expect(prompt.contains("(Saved by the reader) Ana leads sales"))
     }
 
     @Test func `no model means a failed answer, and the question stays saved`() async throws {
