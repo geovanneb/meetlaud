@@ -7,6 +7,10 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 ### iPhone and iPad
 - Meetlaud is on the [App Store](https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511). The README in all four languages links to it with the App Store badge, next to Google Play.
 
+### Fixed
+- A meeting where only one voice was found shows that voice's name when a saved voice print recognized it, marked "Suggested", and a tap on it confirms or changes it. The card used to say only "One voice found", so a voice print that worked looked like one that did not.
+- The same card asks "How many people spoke?" with 2, 3, and 4 right on it, and More for the rest. The automatic count can hear a whole room as one voice on a phone on a table (SP-3), and the fix, giving the count, used to sit behind a button. Both platforms.
+
 ## [1.1.1] - 2026-12-04
 
 ### iPhone and iPad

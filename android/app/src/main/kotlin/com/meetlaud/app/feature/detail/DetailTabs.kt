@@ -14,6 +14,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -373,6 +374,13 @@ private fun SpeakerShareSection(model: DetailModel) {
                     }
                 }
             }
+            // One voice, as SpeakerShareSection.swift: the recognized name, and the count asked right on the card.
+            canRedetect && stats.isNotEmpty() && !model.speakersFailed -> SingleVoice(
+                model,
+                onOpen = { selected = it },
+                onCount = { count -> scope.launch { model.redetectSpeakers(SpeakerCount.Exactly(count)) } },
+                onMore = { isChoosingCount = true },
+            )
             // No voices at all is not "one voice": separation never ran, or failed, and says so.
             canRedetect -> Column(Modifier.dsCard().testTag("summary.speakersOne"), verticalArrangement = Arrangement.spacedBy(Spacing.compact)) {
                 val none = stats.isEmpty()
@@ -401,6 +409,56 @@ private fun SpeakerShareSection(model: DetailModel) {
                 AlertButton(L10n.Common.cancel, AlertButton.Role.CANCEL),
             onDismiss = { isChoosingCount = false },
         )
+    }
+}
+
+/** The counts most meetings have. The rest, and letting the model decide, are under More. */
+private val quickCounts = listOf(2, 3, 4)
+
+/**
+ * One voice. The automatic count can hear a whole room as one person (SP-3), and the fix is the count, so the card asks
+ * for it right here instead of behind a button. When that voice was recognized, its name shows, so a saved voice print
+ * is seen to work even in a meeting of one.
+ */
+@Composable
+private fun SingleVoice(model: DetailModel, onOpen: (Speaker) -> Unit, onCount: (Int) -> Unit, onMore: () -> Unit) {
+    Column(Modifier.fillMaxWidth().dsCard().testTag("summary.speakersOne"), verticalArrangement = Arrangement.spacedBy(Spacing.compact)) {
+        val speaker = model.speakers.firstOrNull()
+        if (speaker?.name != null) {
+            val name = model.name(speaker)
+            PlainButton(
+                { onOpen(speaker) },
+                Modifier.fillMaxWidth().testTag("summary.speakerRecognized")
+                    .semantics(mergeDescendants = true) { contentDescription = if (speaker.isSuggested) "$name, ${L10n.People.suggested}" else name },
+            ) {
+                SfIcon("person.wave.2", size = DsType.heading.fontSize)
+                Spacer(Modifier.width(Spacing.small))
+                Text(name, style = DsType.heading, color = Ds.primaryText.value)
+                if (speaker.isSuggested) {
+                    Spacer(Modifier.width(Spacing.small))
+                    Text(L10n.People.suggested, style = DsType.badge, color = Ds.action.value)
+                }
+                Spacer(Modifier.weight(1f))
+                SfIcon("chevron.right", tint = Ds.secondaryText.value, size = DsType.badge.fontSize)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                SfIcon("person.wave.2", size = DsType.heading.fontSize)
+                Text(L10n.Detail.speakersOne, style = DsType.heading, color = Ds.primaryText.value)
+            }
+        }
+        Text(L10n.Detail.speakersCountTitle, style = DsType.meta, color = Ds.secondaryText.value)
+        // Wraps to the next line when large text leaves no room for a row.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.small), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+            for (count in quickCounts) {
+                SecondaryAction(
+                    "$count",
+                    Modifier.testTag("summary.speakersCount.$count").semantics { contentDescription = L10n.Detail.speakersCountPeople(count) },
+                    ControlSize.REGULAR,
+                ) { onCount(count) }
+            }
+            SecondaryAction(L10n.Library.more, Modifier.testTag("summary.speakersRedetect"), ControlSize.REGULAR, onClick = onMore)
+        }
     }
 }
 
