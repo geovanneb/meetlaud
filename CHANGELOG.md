@@ -7,6 +7,9 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 ### iPhone and iPad
 - Meetlaud is on the [App Store](https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511). The README in all four languages links to it with the App Store badge, next to Google Play.
 
+### Fixed
+- The model download sheet on first launch is as tall as its content, so "Download" is always in view. On a 6.1-inch iPhone it opened at half the screen, its text did not fit, and it took a scroll to reach the button. On Android it scrolls when large text makes it taller than the screen, instead of cutting the button off.
+
 ## [1.1.1] - 2026-12-04
 
 ### iPhone and iPad

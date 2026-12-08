@@ -708,7 +708,12 @@ fun PreferencesScreen(controller: ModelsController) {
 fun ModelSetupSheet(controller: ModelsController, onCustomize: () -> Unit) {
     val dismiss = { controller.showsSetup = false }
     com.meetlaud.app.designsystem.IosSheet(dismiss, large = false) {
-        Column(Modifier.fillMaxWidth().padding(Spacing.large), verticalArrangement = Arrangement.spacedBy(Spacing.large)) {
+        // As tall as its content, and it scrolls when large text makes it taller than the screen, so the button can
+        // always be reached, as ModelSetupView does.
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Spacing.large),
+            verticalArrangement = Arrangement.spacedBy(Spacing.large),
+        ) {
             com.meetlaud.app.designsystem.MeetlaudMark(36.dp)
             Text(L10n.Models.setupTitle, style = DsType.pageTitle, color = Ds.primaryText.value, modifier = Modifier.semantics { heading() })
             controller.snapshot?.let { snapshot ->
