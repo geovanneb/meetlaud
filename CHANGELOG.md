@@ -7,6 +7,9 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 ### iPhone and iPad
 - Meetlaud is on the [App Store](https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511). The README in all four languages links to it with the App Store badge, next to Google Play.
 
+### Fixed
+- The menu button takes a tap that lands just beside its circle, so it no longer misses when a thumb reaches for the corner. With the menu open, a tap on the Meetlaud logo closes it, on both platforms.
+
 ## [1.1.1] - 2026-12-04
 
 ### iPhone and iPad

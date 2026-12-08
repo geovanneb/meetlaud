@@ -47,7 +47,11 @@ public struct AppShellView<Content: View, RouteContent: View, Accessory: View, R
             isEdgeGestureEnabled: router.isAtRoot,
             closeLabel: L10n.Nav.closeMenu,
         ) {
-            SideMenu(selected: router.selected, onSelect: router.select) { router.open(.search) }
+            SideMenu(
+                selected: router.selected,
+                onSelect: router.select,
+                onClose: { router.isDrawerOpen = false },
+            ) { router.open(.search) }
         } content: {
             stack(showsMenuButton: true)
         }
@@ -118,13 +122,9 @@ public struct AppShellView<Content: View, RouteContent: View, Accessory: View, R
                 .toolbar {
                     if showsMenuButton {
                         ToolbarItem(placement: .topBarLeading) {
-                            Button {
-                                router.isDrawerOpen = true
-                            } label: {
-                                Label(L10n.Nav.openMenu, systemImage: "line.3.horizontal.decrease")
-                            }
-                            .accessibilityIdentifier("drawer.toggle")
+                            MenuButton { router.isDrawerOpen = true }
                         }
+                        .sharedBackgroundVisibility(.hidden)
                     }
                 }
                 .navigationDestination(for: AppRoute.self, destination: routeContent)
@@ -140,5 +140,26 @@ public struct AppShellView<Content: View, RouteContent: View, Accessory: View, R
             get: { router.path(for: destination) },
             set: { router.setPath($0, for: destination) },
         )
+    }
+}
+
+/// The drawer's button. It looks like any glass bar button, and it also takes a touch that lands a little beside the
+/// circle: a thumb reaching for the corner often misses a 44-point target by a few points, and the tap did nothing.
+private struct MenuButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.body.weight(.medium))
+                .foregroundStyle(Color.dsPrimaryText)
+                .frame(width: 44, height: 44)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .padding(.trailing, Spacing.medium)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.Nav.openMenu)
+        .accessibilityIdentifier("drawer.toggle")
     }
 }

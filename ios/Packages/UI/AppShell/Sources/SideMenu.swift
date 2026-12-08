@@ -6,14 +6,15 @@ import SwiftUI
 struct SideMenu: View {
     let selected: Destination
     let onSelect: (Destination) -> Void
+    /// Set in the drawer. The logo sits where the menu button was, so a tap on it closes the menu again.
+    var onClose: (() -> Void)?
     let onSearch: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.xSmall) {
                 HStack {
-                    MeetlaudMark()
-                        .padding(.leading, Spacing.medium)
+                    logo
                     Spacer()
                     Button(action: onSearch) {
                         Label(L10n.Library.search, systemImage: "magnifyingglass")
@@ -30,6 +31,22 @@ struct SideMenu: View {
             }
             .padding(.horizontal, Spacing.small)
             .padding(.top, Spacing.medium)
+        }
+    }
+
+    @ViewBuilder private var logo: some View {
+        if let onClose {
+            Button(action: onClose) {
+                MeetlaudMark()
+                    .padding(.horizontal, Spacing.medium)
+                    .tappableTarget()
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.Nav.closeMenu)
+            .accessibilityIdentifier("drawer.close")
+        } else {
+            MeetlaudMark()
+                .padding(.leading, Spacing.medium)
         }
     }
 

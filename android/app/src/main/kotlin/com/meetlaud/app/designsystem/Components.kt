@@ -70,19 +70,23 @@ fun GlassCircleButton(
     diameter: Dp = TapTarget,
     tint: Color = Ds.primaryText.value,
     iconSize: Dp = 22.dp,
+    /** Extra room after the circle that still takes the touch, for a button a thumb often misses by a few points. */
+    reach: Dp = 0.dp,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     Box(
         modifier
-            .size(diameter)
-            .glass(CircleShape, LocalDarkTheme.current)
-            .clip(CircleShape)
             .clickable(source, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
+            .semantics { contentDescription = label }
+            .padding(end = reach),
     ) {
-        SfIcon(symbol, iconSize, Modifier.alpha(pressedAlpha(source)), tint = tint)
+        Box(
+            Modifier.size(diameter).glass(CircleShape, LocalDarkTheme.current).clip(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            SfIcon(symbol, iconSize, Modifier.alpha(pressedAlpha(source)), tint = tint)
+        }
     }
 }
 

@@ -65,6 +65,22 @@ final class ShellSmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["drawer.toggle"].waitForExistence(timeout: 2))
     }
 
+    /// The logo sits where the menu button was, and people tap it to close the menu.
+    func testTheLogoClosesTheDrawer() {
+        openDrawer()
+        app.buttons["drawer.close"].tapWhenReady()
+        XCTAssertTrue(app.buttons["drawer.toggle"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["drawer.toggle"].isHittable)
+    }
+
+    /// A thumb reaching for the corner often lands just beside the 44-point circle.
+    func testATapBesideTheMenuButtonStillOpensTheDrawer() {
+        let toggle = app.buttons["drawer.toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 3))
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 52, dy: 0)).tap()
+        XCTAssertTrue(app.buttons["drawer.item.library"].waitForExistence(timeout: 2))
+    }
+
     /// Without CFBundleLocalizations in the app, iOS ignores package translations, and unit tests cannot see it.
     func testEveryLanguageReachesTheScreen() {
         let expected = ["ja": "会議ノート", "pt-BR": "Notas de reunião", "es": "Notas de reunión", "en": "Meeting notes"]

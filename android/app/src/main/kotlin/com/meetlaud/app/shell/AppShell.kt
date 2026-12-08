@@ -44,7 +44,7 @@ fun AppShell(
         onOpenChange = { router.isDrawerOpen = it },
         isEdgeGestureEnabled = router.isAtRoot,
         closeLabel = L10n.Nav.closeMenu,
-        menu = { SideMenu(router.selected, onSelect = router::select, onSearch = { router.open(AppRoute.Search) }) },
+        menu = { SideMenu(router.selected, onSelect = router::select, onClose = { router.isDrawerOpen = false }, onSearch = { router.open(AppRoute.Search) }) },
     ) {
         Box(Modifier.fillMaxSize()) {
             Stack(router, content, routeContent)
