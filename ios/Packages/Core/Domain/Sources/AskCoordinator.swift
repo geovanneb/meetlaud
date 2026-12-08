@@ -204,10 +204,8 @@ public actor AskCoordinator {
                 return
             }
             try await language.prepare(model: turn.model.model, folder: turn.model.folder)
-            let request = try await AskPrompts.answer(
-                question: turn.question, excerpts: excerpts, history: turn.history,
-                memories: conversations.memories(), profile: profile(), skill: turn.skill,
-            )
+            let (request, sources) = try await prompt(for: turn, excerpts: excerpts)
+            excerpts = sources
             guard await canRun() else { throw CancellationError() }
             for try await chunk in language.generate(request) {
                 try Task.checkCancellation()
@@ -239,6 +237,16 @@ public actor AskCoordinator {
             }
         }
         await release(holdsModel)
+    }
+
+    /// The request, and the sources its numbers point at: the meetings' lines, then the memories after them.
+    private func prompt(for turn: Turn, excerpts: [AskExcerpt]) async throws -> (LanguageRequest, [AskExcerpt]) {
+        let memories = try await conversations.memories()
+        let request = AskPrompts.answer(
+            question: turn.question, excerpts: excerpts, history: turn.history,
+            memories: memories, profile: profile(), skill: turn.skill,
+        )
+        return (request, AskPrompts.sources(excerpts: excerpts, memories: memories))
     }
 
     /// Gets the right to use the model, unless the last answer left it warm.

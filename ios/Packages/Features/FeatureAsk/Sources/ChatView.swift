@@ -36,7 +36,11 @@ struct ChatView: View {
                     }
                     ForEach(model.messages) { message in
                         MessageView(message: message) { citation in
-                            router.push(.recording(citation.recordingID, at: citation.time))
+                            if let recordingID = citation.recordingID {
+                                router.push(.recording(recordingID, at: citation.time))
+                            } else {
+                                router.push(.memory)
+                            }
                         }
                         .riseTransition()
                     }
@@ -194,7 +198,10 @@ private struct MessageView: View {
                 ForEach(message.citations, id: \.number) { citation in
                     Button { onOpen(citation) } label: { CitationLabel(citation: citation) }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(L10n.Ask.openSource(citation.recordingTitle, citation.time.clock))
+                        .accessibilityLabel(
+                            citation.isMemory ? L10n.Ask.fromMemory
+                                : L10n.Ask.openSource(citation.recordingTitle, citation.time.clock),
+                        )
                         .accessibilityHint(citation.excerpt)
                         .accessibilityIdentifier("ask.citation")
                 }
@@ -221,7 +228,7 @@ private struct CitationLabel: View {
                 .font(.dsTimestamp.bold())
                 .foregroundStyle(Color.dsAction)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "\(citation.recordingTitle) · \(citation.time.clock)")
+                Text(citation.isMemory ? L10n.Ask.fromMemory : "\(citation.recordingTitle) · \(citation.time.clock)")
                     .font(.dsNote.bold())
                     .foregroundStyle(Color.dsPrimaryText)
                 Text(citation.excerpt)

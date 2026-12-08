@@ -37,6 +37,8 @@ public extension L10n {
             String(format: text("ask.remembered"), fact)
         }
 
+        public static var fromMemory: String { text("ask.from_memory") }
+
         public static func openSource(_ title: String, _ time: String) -> String {
             String(format: text("ask.open_source"), title, time)
         }
