@@ -111,7 +111,7 @@ class ParityTest {
         listOf(item.text, f(item.sourceTime), s(item.owner), s(item.due), "${item.isDone}", "${item.needsReview}").joinToString(" | ")
 
     private fun show(citation: Citation) =
-        listOf("${citation.number}", citation.recordingID.rawValue.uuidString, citation.recordingTitle, f(citation.time), citation.excerpt).joinToString(" | ")
+        listOf("${citation.number}", citation.recordingID?.rawValue?.uuidString ?: "memory", citation.recordingTitle, f(citation.time), citation.excerpt).joinToString(" | ")
 
     private fun show(node: MindMapNode, depth: Int = 0): String =
         (listOf("  ".repeat(depth) + "${node.id} | ${node.title} | ${f(node.time)}") + node.children.map { show(it, depth + 1) }).joinToString("\n")

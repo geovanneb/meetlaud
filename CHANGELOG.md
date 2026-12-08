@@ -7,6 +7,9 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 ### iPhone and iPad
 - Meetlaud is on the [App Store](https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511). The README in all four languages links to it with the App Store badge, next to Google Play.
 
+### Fixed
+- An answer in Chat that comes from something you asked Meetlaud to remember now cites "From your memory", and the citation opens Memory. It used to point at a meeting that had nothing to do with it: memories sat outside the numbered sources, and the model, asked to put a number after every sentence, borrowed one. Memories are now numbered sources after the meetings' lines, on both platforms.
+
 ## [1.1.1] - 2026-12-04
 
 ### iPhone and iPad

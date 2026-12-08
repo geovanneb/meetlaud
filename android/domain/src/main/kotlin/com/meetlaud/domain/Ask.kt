@@ -49,11 +49,14 @@ enum class AnswerState(val raw: String) {
 /** Where an answer's statement came from. `number` is the `[1]` shown in the text. */
 data class Citation(
     val number: Int,
-    val recordingID: RecordingID,
+    /** Null when the answer came from something the reader asked to remember, not from a meeting. */
+    val recordingID: RecordingID?,
     val recordingTitle: String,
     val time: TimeInterval,
     val excerpt: String,
-)
+) {
+    val isMemory: Boolean get() = recordingID == null
+}
 
 data class ChatMessage(
     val id: UUID = UUID.randomUUID(),
