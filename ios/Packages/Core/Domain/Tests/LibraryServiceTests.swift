@@ -106,7 +106,7 @@ struct LibraryServiceTests {
         #expect(await harness.store.recording(recording.id) != nil)
     }
 
-    @Test func `a failed import leaves nothing behind`() async throws {
+    @Test func `a failed import leaves nothing behind`() async {
         let harness = Harness()
         harness.audio.error = Boom()
         let source = URL(fileURLWithPath: "/tmp/memo.mp3")
@@ -135,7 +135,7 @@ struct LibraryServiceTests {
         #expect(await harness.store.recording(second.id)?.deletedAt != nil)
     }
 
-    @Test func `a failed merge leaves the originals alone`() async throws {
+    @Test func `a failed merge leaves the originals alone`() async {
         let harness = Harness()
         let first = await harness.add("First", at: 100)
         let second = await harness.add("Second", at: 200)
@@ -145,7 +145,7 @@ struct LibraryServiceTests {
         #expect(await harness.store.all.count == 2)
     }
 
-    @Test func `merging one recording is rejected`() async throws {
+    @Test func `merging one recording is rejected`() async {
         let harness = Harness()
         let only = await harness.add("Only")
         await #expect(throws: LibraryError.nothingToMerge) { try await harness.service.merge([only.id]) }

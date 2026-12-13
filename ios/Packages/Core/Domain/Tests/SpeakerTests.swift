@@ -257,7 +257,7 @@ struct SpeakerServiceTests {
         #expect(await harness.store.all.first?.name == "Ana")
     }
 
-    @Test func `too little speech cannot become a voice print`() async throws {
+    @Test func `too little speech cannot become a voice print`() async {
         let harness = ServiceHarness()
         let speaker = await harness.speaker(talkTime: 3)
         await #expect(throws: SpeakerError.tooLittleSpeech) {

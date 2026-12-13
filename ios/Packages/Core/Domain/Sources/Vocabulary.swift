@@ -98,8 +98,10 @@ public enum TranscriptPolish {
         }
         // Punctuation left behind by a hesitation at the start reads as a mistake.
         let cleaned = words.joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines
-                .union(.punctuationCharacters.subtracting(.init(charactersIn: "\"'"))))
+            .trimmingCharacters(
+                in: .whitespacesAndNewlines
+                    .union(.punctuationCharacters.subtracting(.init(charactersIn: "\"'"))),
+            )
         // A phrase that was only hesitation stays as it was: an empty line would hide that someone spoke.
         guard let first = cleaned.first else { return text }
         return first.uppercased() + cleaned.dropFirst()

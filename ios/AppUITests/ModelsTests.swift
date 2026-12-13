@@ -42,8 +42,10 @@ final class ModelsTests: XCTestCase {
     func testDeviceStatusAndFunctionsAppear() {
         launch()
         openModels()
-        XCTAssertTrue(app.staticTexts["Right now: Great"].exists || app.descendants(matching: .any)["models.rightNow"]
-            .exists)
+        XCTAssertTrue(
+            app.staticTexts["Right now: Great"].exists || app.descendants(matching: .any)["models.rightNow"]
+                .exists,
+        )
         XCTAssertTrue(
             app.descendants(matching: .any)["models.role.search"].exists,
             "Every function has a model now, Search included",
@@ -160,8 +162,10 @@ final class ModelsTests: XCTestCase {
         app.buttons["English"].tapWhenReady()
         let wait = app.buttons["transcript.startWhenCharging"].firstMatch
         XCTAssertTrue(wait.waitForExistence(timeout: 3), "A low battery is worth a word before a job")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Battery is low'")).firstMatch
-            .exists)
+        XCTAssertTrue(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Battery is low'")).firstMatch
+                .exists,
+        )
         wait.tap()
         XCTAssertTrue(app.staticTexts["Waits for a charger"].waitForExistence(timeout: 3))
     }

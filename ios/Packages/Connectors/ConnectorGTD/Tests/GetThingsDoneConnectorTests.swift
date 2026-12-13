@@ -88,7 +88,7 @@ struct GTDConnectorTests {
         #expect(try Data(contentsOf: url).count > 100)
     }
 
-    @Test func `only local addresses are ever used`() throws {
+    @Test func `only local addresses are ever used`() {
         for host in ["10.0.0.2", "192.168.1.4", "172.20.10.3", "169.254.3.1", "127.0.0.1"] {
             #expect(GTDDiscovery.isLocal(host), "\(host)")
         }
