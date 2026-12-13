@@ -355,9 +355,11 @@ private extension TranscribePlan {
     var message: String {
         var lines: [String] = []
         if let minutes {
-            lines.append(minutes.lowerBound == minutes.upperBound
-                ? L10n.Transcript.planMinutes(minutes.upperBound)
-                : L10n.Transcript.planMinutesRange(minutes.lowerBound, minutes.upperBound))
+            lines.append(
+                minutes.lowerBound == minutes.upperBound
+                    ? L10n.Transcript.planMinutes(minutes.upperBound)
+                    : L10n.Transcript.planMinutesRange(minutes.lowerBound, minutes.upperBound),
+            )
         } else {
             lines.append(L10n.Transcript.planUnknownTime)
         }

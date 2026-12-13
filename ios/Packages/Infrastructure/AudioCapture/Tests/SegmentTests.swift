@@ -76,7 +76,7 @@ struct SegmentTests {
         #expect(try parts().contains("part-000001.pcm"))
     }
 
-    @Test func `no audio is an error, and leaves no file`() async throws {
+    @Test func `no audio is an error, and leaves no file`() async {
         let output = directory.appending(path: "final.m4a")
         await #expect(throws: AssemblyError.self) {
             try await AACAssembler().assemble(segments: directory, into: output)

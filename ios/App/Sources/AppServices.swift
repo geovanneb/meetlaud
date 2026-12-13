@@ -240,13 +240,15 @@ struct Services {
             calendar: ChosenCalendars(base: fakeCalendar(arguments), choices: calendarChoices),
             calendarChoices: calendarChoices,
             catalog: storeCatalog ? showcaseCatalog() : FakeCatalog(),
-            installer: FakeInstaller(installed: storeCatalog
-                ? [
-                    "apple-speech", "apple-embedding", "pyannote-community-1", "qwen35-2b", "whisper-small",
-                    "whisper-turbo",
-                ]
-                : showcase ? ["fake-small", "fake-voices", "fake-chat", "fake-search"]
-                : hasLanguageModel ? ["fake-voices", "fake-chat"] : ["fake-voices"]),
+            installer: FakeInstaller(
+                installed: storeCatalog
+                    ? [
+                        "apple-speech", "apple-embedding", "pyannote-community-1", "qwen35-2b", "whisper-small",
+                        "whisper-turbo",
+                    ]
+                    : showcase ? ["fake-small", "fake-voices", "fake-chat", "fake-search"]
+                    : hasLanguageModel ? ["fake-voices", "fake-chat"] : ["fake-voices"],
+            ),
             usage: transcripts,
             transcripts: transcripts,
             device: FakeDeviceMonitor(
