@@ -60,7 +60,7 @@ struct FluidDiarizationEngineTests {
         print("SPEAKERS: first=\(voices.count) second=\(later.count)")
     }
 
-    @Test func `a missing folder fails, instead of downloading`() async throws {
+    @Test func `a missing folder fails, instead of downloading`() async {
         let engine = FluidDiarizationEngine()
         await #expect(throws: TranscriptionError.modelNotInstalled) {
             try await engine.prepare(model: model, folder: nil)

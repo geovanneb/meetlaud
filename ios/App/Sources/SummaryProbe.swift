@@ -187,8 +187,11 @@
                     let flag = item.needsReview ? " (REVIEW)" : ""
                     let text = SpeakerTokens.decode(item.text, speakers: speakers)
                     lines
-                        .append(section
-                            .kind == .tasks ? "\(time) \(owner) | \(text) | \(due)\(flag)" : "\(time) \(text)\(flag)")
+                        .append(
+                            section
+                                .kind == .tasks ? "\(time) \(owner) | \(text) | \(due)\(flag)" :
+                                "\(time) \(text)\(flag)",
+                        )
                 }
             }
             return lines.joined(separator: "\n")
