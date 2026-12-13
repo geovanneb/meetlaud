@@ -31,7 +31,7 @@ struct ModelManagerTests {
     private let clip = AudioWindow(start: 0, end: 30, samples: [])
 
     /// The crash this prevents: a speed test finishing and unloading the model under a running transcription.
-    @Test func `a speed test refuses to run while a model is in use`() async throws {
+    @Test func `a speed test refuses to run while a model is in use`() async {
         let harness = Harness()
         await harness.arbiter.acquire()
         await #expect(throws: ModelArbiterError.busy) {
@@ -61,7 +61,7 @@ struct ModelManagerTests {
         }
     }
 
-    @Test func `a failed speed test frees the model too`() async throws {
+    @Test func `a failed speed test frees the model too`() async {
         let harness = Harness()
         await harness.engine.setFailAfter(0)
         await #expect(throws: (any Error).self) {
@@ -89,7 +89,7 @@ struct ModelManagerTests {
         }
     }
 
-    @Test func `a language test refuses to run while a model is in use`() async throws {
+    @Test func `a language test refuses to run while a model is in use`() async {
         let language = ScriptedLanguageEngine()
         let arbiter = ModelArbiter()
         await arbiter.acquire()

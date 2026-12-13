@@ -135,9 +135,11 @@ final class SystemTests: XCTestCase {
         XCTAssertTrue(run.isEnabled)
         run.tap()
 
-        XCTAssertTrue(app.staticTexts["Start by recording or importing audio"].waitForExistence(timeout: 5)
-            || !app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Sales meeting")).firstMatch
-            .waitForExistence(timeout: 2))
+        XCTAssertTrue(
+            app.staticTexts["Start by recording or importing audio"].waitForExistence(timeout: 5)
+                || !app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Sales meeting")).firstMatch
+                .waitForExistence(timeout: 2),
+        )
     }
 
     func testTheLockHidesEverythingUntilUnlocked() {
