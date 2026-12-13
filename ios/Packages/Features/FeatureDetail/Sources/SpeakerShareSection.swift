@@ -192,8 +192,10 @@ struct SpeakerShareSection: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(speaker.isSuggested
-            ? "\(model.name(of: speaker)), \(L10n.People.suggested)" : model.name(of: speaker))
+        .accessibilityLabel(
+            speaker.isSuggested
+                ? "\(model.name(of: speaker)), \(L10n.People.suggested)" : model.name(of: speaker),
+        )
         .accessibilityHint(L10n.Transcript.edit)
         .accessibilityIdentifier("summary.speakerRecognized")
     }
