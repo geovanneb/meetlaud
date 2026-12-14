@@ -11,6 +11,8 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 - An answer in Chat that comes from something you asked Meetlaud to remember now cites "From your memory", and the citation opens Memory. It used to point at a meeting that had nothing to do with it: memories sat outside the numbered sources, and the model, asked to put a number after every sentence, borrowed one. Memories are now numbered sources after the meetings' lines, on both platforms.
 - The menu button takes a tap that lands just beside its circle, so it no longer misses when a thumb reaches for the corner. With the menu open, a tap on the Meetlaud logo closes it, on both platforms.
 - The model download sheet on first launch is as tall as its content, so "Download" is always in view. On a 6.1-inch iPhone it opened at half the screen, its text did not fit, and it took a scroll to reach the button. On Android it scrolls when large text makes it taller than the screen, instead of cutting the button off.
+- A meeting where only one voice was found shows that voice's name when a saved voice print recognized it, marked "Suggested", and a tap on it confirms or changes it. The card used to say only "One voice found", so a voice print that worked looked like one that did not.
+- The same card asks "How many people spoke?" with 2, 3, and 4 right on it, and More for the rest. The automatic count can hear a whole room as one voice on a phone on a table (SP-3), and the fix, giving the count, used to sit behind a button. Both platforms.
 
 ## [1.1.1] - 2026-12-04
 
