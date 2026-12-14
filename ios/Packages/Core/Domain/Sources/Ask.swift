@@ -58,12 +58,17 @@ public enum AnswerState: String, Codable, Sendable {
 /// Where an answer's statement came from. `number` is the `[1]` shown in the text.
 public struct Citation: Hashable, Codable, Sendable {
     public let number: Int
-    public let recordingID: RecordingID
+    /// Nil when the answer came from something the reader asked to remember, not from a meeting.
+    public let recordingID: RecordingID?
     public let recordingTitle: String
     public let time: TimeInterval
     public let excerpt: String
 
-    public init(number: Int, recordingID: RecordingID, recordingTitle: String, time: TimeInterval, excerpt: String) {
+    public var isMemory: Bool {
+        recordingID == nil
+    }
+
+    public init(number: Int, recordingID: RecordingID?, recordingTitle: String, time: TimeInterval, excerpt: String) {
         self.number = number
         self.recordingID = recordingID
         self.recordingTitle = recordingTitle

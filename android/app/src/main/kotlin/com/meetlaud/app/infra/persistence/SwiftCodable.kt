@@ -29,7 +29,8 @@ internal object SwiftCodable {
     @Serializable
     private data class CitationRecord(
         val number: Int,
-        @Serializable(RecordingIDSerializer::class) val recordingID: RecordingID,
+        // Swift leaves the key out for a memory, which has no meeting.
+        @Serializable(RecordingIDSerializer::class) val recordingID: RecordingID? = null,
         val recordingTitle: String,
         val time: Double,
         val excerpt: String,

@@ -159,7 +159,7 @@ func show(_ item: SummaryItem) -> String {
 }
 
 func show(_ citation: Citation) -> String {
-    ["\(citation.number)", citation.recordingID.rawValue.uuidString, citation.recordingTitle, f(citation.time),
+    ["\(citation.number)", citation.recordingID?.rawValue.uuidString ?? "memory", citation.recordingTitle, f(citation.time),
      citation.excerpt].joined(separator: " | ")
 }
 

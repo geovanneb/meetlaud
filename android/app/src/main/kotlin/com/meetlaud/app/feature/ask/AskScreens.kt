@@ -242,7 +242,10 @@ private fun ChatView(model: ChatModel, controller: AskController) {
                 }
             }
             items(model.messages, key = { it.id.toString() }) { message ->
-                MessageView(message) { router.push(AppRoute.Recording(it.recordingID, it.time)) }
+                MessageView(message) { citation ->
+                    val recordingID = citation.recordingID
+                    router.push(if (recordingID != null) AppRoute.Recording(recordingID, citation.time) else AppRoute.Memory)
+                }
             }
             if (model.isBusy) {
                 item("activity") {
@@ -317,11 +320,11 @@ private fun MessageView(message: ChatMessage, onOpen: (Citation) -> Unit) {
             }
             if (message.state == AnswerState.STOPPED) Text(L10n.Ask.stopped, style = DsType.note, color = Ds.secondaryText.value)
             for (citation in message.citations) {
-                PlainButton({ onOpen(citation) }, Modifier.fillMaxWidth().testTag("ask.citation"), label = L10n.Ask.openSource(citation.recordingTitle, citation.time.clock)) {
+                PlainButton({ onOpen(citation) }, Modifier.fillMaxWidth().testTag("ask.citation"), label = if (citation.isMemory) L10n.Ask.fromMemory else L10n.Ask.openSource(citation.recordingTitle, citation.time.clock)) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.medium)).background(Ds.surface.value).padding(Spacing.compact), horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
                         Text("${citation.number}", style = DsType.timestamp.copy(fontWeight = FontWeight.Bold), color = Ds.action.value)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("${citation.recordingTitle} · ${citation.time.clock}", style = DsType.note.copy(fontWeight = FontWeight.Bold), color = Ds.primaryText.value)
+                            Text(if (citation.isMemory) L10n.Ask.fromMemory else "${citation.recordingTitle} · ${citation.time.clock}", style = DsType.note.copy(fontWeight = FontWeight.Bold), color = Ds.primaryText.value)
                             Text(citation.excerpt, style = DsType.note, color = Ds.secondaryText.value, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
