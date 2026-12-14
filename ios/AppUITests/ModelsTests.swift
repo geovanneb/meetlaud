@@ -29,6 +29,8 @@ final class ModelsTests: XCTestCase {
         launch(["--show-setup", "-models.hasSeenSetup", "NO"])
         let download = app.buttons["setup.download"]
         XCTAssertTrue(download.waitForExistence(timeout: 3))
+        // A half-screen sheet cut the button off on a 6.1-inch iPhone, and it took a scroll to reach it.
+        XCTAssertTrue(download.isHittable, "Download must be in view without scrolling")
         download.tap()
         XCTAssertTrue(app.buttons["home.record"].waitForExistence(timeout: 3), "The app must stay usable")
     }

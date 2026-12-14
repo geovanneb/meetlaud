@@ -9,6 +9,7 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 
 ### Fixed
 - The menu button takes a tap that lands just beside its circle, so it no longer misses when a thumb reaches for the corner. With the menu open, a tap on the Meetlaud logo closes it, on both platforms.
+- The model download sheet on first launch is as tall as its content, so "Download" is always in view. On a 6.1-inch iPhone it opened at half the screen, its text did not fit, and it took a scroll to reach the button. On Android it scrolls when large text makes it taller than the screen, instead of cutting the button off.
 
 ## [1.1.1] - 2026-12-04
 
