@@ -118,19 +118,29 @@ public enum RankFusion {
 
 /// A numbered piece of text the model may quote.
 public struct AskExcerpt: Hashable, Sendable {
-    public let recordingID: RecordingID
+    /// Nil for something the reader asked to remember. It is a source like any line of a meeting, so an answer that
+    /// rests on it cites it, and never borrows the number of a meeting that has nothing to do with it.
+    public let recordingID: RecordingID?
     public let title: String
     public let time: TimeInterval
     /// Set when this is a passage, with several phrases inside. Nil when it is one exact phrase.
     public let end: TimeInterval?
     public let text: String
 
-    public init(recordingID: RecordingID, title: String, time: TimeInterval, end: TimeInterval? = nil, text: String) {
+    public init(recordingID: RecordingID?, title: String, time: TimeInterval, end: TimeInterval? = nil, text: String) {
         self.recordingID = recordingID
         self.title = title
         self.time = time
         self.end = end
         self.text = text
+    }
+
+    public static func memory(_ item: MemoryItem) -> AskExcerpt {
+        AskExcerpt(recordingID: nil, title: "", time: 0, text: item.text)
+    }
+
+    public var isMemory: Bool {
+        recordingID == nil
     }
 }
 
@@ -192,10 +202,19 @@ public enum MemoryCommand {
 
 public enum AskPrompts {
     static let notFound = "NOT_FOUND"
+    static let memoryLabel = "Saved by the reader"
     private static let excerptSize = 280
     private static let historyTurns = 4
     private static let historySize = 300
 
+    /// Everything an answer may cite, in the order the model sees it: the meetings' lines, then what the reader asked
+    /// to remember. Memories used to sit outside the numbered sources, and an answer that came from one ended with
+    /// the number of an unrelated meeting, since the rules ask for a number after every sentence.
+    public static func sources(excerpts: [AskExcerpt], memories: [MemoryItem]) -> [AskExcerpt] {
+        excerpts.filter { !$0.isMemory } + memories.map(AskExcerpt.memory)
+    }
+
+    /// Numbers its sources as `sources(excerpts:memories:)` does, and the answer is read against that same list.
     public static func answer(
         question: String,
         excerpts: [AskExcerpt],
@@ -204,9 +223,10 @@ public enum AskPrompts {
         profile: String?,
         skill: String? = nil,
     ) -> LanguageRequest {
-        let multipleSources = Set(excerpts.map(\.recordingID)).count > 1
-        let text = excerpts.enumerated().map { index, excerpt in
-            let source = multipleSources ? "(\(excerpt.title)) " : ""
+        let sources = sources(excerpts: excerpts, memories: memories)
+        let multipleSources = Set(sources.compactMap(\.recordingID)).count > 1
+        let text = sources.enumerated().map { index, excerpt in
+            let source = excerpt.isMemory ? "(\(memoryLabel)) " : multipleSources ? "(\(excerpt.title)) " : ""
             return "[\(index + 1)] \(source)\(excerpt.text)"
         }
         // Only real answers. A refusal or a stopped answer teaches the model to do the same again, and the old
@@ -225,9 +245,6 @@ public enum AskPrompts {
         if let profile {
             about += "\nAbout the reader: \(profile.prefix(SummaryPreferences.profileLimit))"
         }
-        if !memories.isEmpty {
-            about += "\nThe reader asked you to keep in mind: \(memories.map(\.text).joined(separator: "; "))"
-        }
         if let skill {
             // After the rules on sources, so that it can shape an answer and never change where the answer comes from.
             about += "\nShape your answer this way: \(skill.prefix(Skill.instructionsLimit))"
@@ -244,7 +261,8 @@ public enum AskPrompts {
             Example: The team will replace the sensor by Friday [2]. Ana brings the poster [5].
             Never copy or list the sources. Never start a line with a number.
             Sources that start with "Summary" describe the whole meeting. Use them for questions about its topic, \
-            purpose, decisions, or outcome.
+            purpose, decisions, or outcome. Sources that start with "(\(memoryLabel))" are facts the reader asked you \
+            to remember. Cite them like any other source.
             If the sources answer only part of the question, answer that part. Write exactly \(notFound) only when \
             nothing in them helps. Never guess, and never use anything you know from elsewhere. Answer in the \
             language of the question, even when the sources are in another language.\(about)

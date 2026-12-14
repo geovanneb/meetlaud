@@ -153,15 +153,15 @@ struct AskRetriever: Sendable {
     ) async throws -> [Citation] {
         var result: [Citation] = []
         for citation in citations {
-            guard let end = excerpts.first(where: {
-                $0.recordingID == citation.recordingID && $0.time == citation.time && $0.text == citation.excerpt
+            guard let recordingID = citation.recordingID, let end = excerpts.first(where: {
+                $0.recordingID == recordingID && $0.time == citation.time && $0.text == citation.excerpt
             })?.end else {
                 result.append(citation)
                 continue
             }
-            let passage = try await transcripts.segments(for: citation.recordingID)
+            let passage = try await transcripts.segments(for: recordingID)
                 .filter { $0.start >= citation.time && $0.start < end }
-            let people = try await speakers.speakers(for: citation.recordingID)
+            let people = try await speakers.speakers(for: recordingID)
             let claim = CitationLocator.claim(citing: citation.number, in: body)
             guard let segment = CitationLocator.phrase(for: claim, in: passage) else {
                 result.append(citation)

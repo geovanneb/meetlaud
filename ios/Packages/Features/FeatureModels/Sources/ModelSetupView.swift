@@ -7,6 +7,7 @@ import SwiftUI
 public struct ModelSetupView: View {
     private let controller: ModelsController
     private let onCustomize: () -> Void
+    @State private var height: CGFloat = 480
     @Environment(\.dismiss) private var dismiss
 
     public init(controller: ModelsController, onCustomize: @escaping () -> Void) {
@@ -14,7 +15,19 @@ public struct ModelSetupView: View {
         self.onCustomize = onCustomize
     }
 
+    /// As tall as its content, so the button is always in view: a fixed half-screen sheet cut the button off on a
+    /// 6.1-inch iPhone, and it took a scroll to reach it. Scrolls only when large text makes it taller than the screen.
     public var body: some View {
+        ScrollView {
+            content
+                .padding(Spacing.large)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: Spacing.large) {
             MeetlaudMark(height: 36)
             Text(L10n.Models.setupTitle)
@@ -35,7 +48,6 @@ public struct ModelSetupView: View {
                     .font(.dsMeta)
                     .foregroundStyle(Color.dsSecondaryText)
             }
-            Spacer(minLength: 0)
             Button {
                 controller.installRecommended()
                 dismiss()
@@ -57,8 +69,6 @@ public struct ModelSetupView: View {
             }
             .frame(minHeight: 44)
         }
-        .padding(Spacing.large)
-        .presentationDetents([.medium, .large])
     }
 
     private func total(_ snapshot: ModelsSnapshot) -> Int64 {
