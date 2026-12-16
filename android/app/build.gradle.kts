@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.meetlaud.app"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.meetlaud.app"
