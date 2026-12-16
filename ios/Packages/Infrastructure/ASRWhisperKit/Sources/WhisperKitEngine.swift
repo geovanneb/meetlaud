@@ -30,11 +30,11 @@ public actor WhisperKitEngine: TranscriptionEngine {
             // Nothing on the GPU. iOS refuses GPU work from an app in the background, and transcription goes on
             // there. WhisperKit's default puts the spectrogram on the GPU: every piece then failed as soon as the
             // person left the app, and came back as silence. The spectrogram is small, so the CPU loses little.
+            // WhisperKit 1.x has no prefill model, so these three are every model it runs.
             computeOptions: ModelComputeOptions(
                 melCompute: .cpuOnly,
                 audioEncoderCompute: .cpuAndNeuralEngine,
                 textDecoderCompute: .cpuAndNeuralEngine,
-                prefillCompute: .cpuOnly,
             ),
             verbose: false,
             logLevel: .none,
@@ -114,8 +114,9 @@ public actor WhisperKitEngine: TranscriptionEngine {
     /// "end of text" while the prompt is still being fed in, which it does for most prompts: the piece comes back
     /// with no text and no error. Every window that had hints was saved empty, so a meeting kept only its first
     /// three minutes, the one window that runs without a prompt while the language is detected. Fixed upstream
-    /// in 1.1 (argmax-oss-swift #514); until this app moves to it, spellings are corrected in the text instead,
-    /// by `VocabularyCorrector`.
+    /// in 1.1 (argmax-oss-swift #514), which this app now uses, but giving the hints back to Whisper changes the
+    /// transcripts and needs its own evaluation. Until then, spellings are corrected in the text instead, by
+    /// `VocabularyCorrector`.
     private static func options(language: String?) -> DecodingOptions {
         DecodingOptions(
             verbose: false,
