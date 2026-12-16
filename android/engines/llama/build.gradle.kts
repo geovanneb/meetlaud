@@ -6,7 +6,9 @@ plugins {
 // Only the JNI bridge is here: the engines that the app uses live in app's infra.engines, behind domain ports.
 android {
     namespace = "com.meetlaud.engines.llama"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     ndkVersion = libs.versions.ndk.get()
 
     defaultConfig {
