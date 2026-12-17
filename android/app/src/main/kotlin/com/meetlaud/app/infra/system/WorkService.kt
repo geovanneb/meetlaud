@@ -97,7 +97,7 @@ enum class WorkKind {
 object ForegroundWork {
     internal const val ID = 2
     private const val CHANNEL = "work"
-    private data class Holder(val title: String, val progress: Double?, val kind: WorkKind)
+    private data class Holder(val title: String, val progress: Double?, val kind: WorkKind, val detail: String?)
     private val holders = LinkedHashMap<String, Holder>()
     /** Null until install, as in unit tests: the work then runs without a service. */
     private var context: Context? = null
@@ -117,10 +117,10 @@ object ForegroundWork {
     }
 
     @Synchronized
-    fun hold(key: String, title: String, progress: Double? = null, kind: WorkKind = WorkKind.PROCESSING) {
+    fun hold(key: String, title: String, progress: Double? = null, kind: WorkKind = WorkKind.PROCESSING, detail: String? = null) {
         val isFirst = holders.isEmpty()
         val before = kinds()
-        holders[key] = Holder(title, progress, kind)
+        holders[key] = Holder(title, progress, kind, detail)
         val context = context ?: return
         when {
             pausedByAndroid -> Unit
@@ -212,6 +212,7 @@ object ForegroundWork {
         return NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(holder.title)
+            .apply { holder.detail?.let(::setContentText) }
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -225,15 +226,20 @@ object ForegroundWork {
  * A piece of long work's hold on the service, as the continued processing lease does on iOS: a transcription, or a
  * recording's audio being saved. Each has its own key, so one ending never stops the other's service.
  */
-class WorkServiceLease(private val key: String = "transcription", private val label: (String) -> String = { it }) : BackgroundWorkLease {
+class WorkServiceLease(
+    private val key: String = "transcription",
+    /** The line under the title, as the subtitle of iOS's continued processing task. */
+    private val detail: () -> String? = { null },
+    private val label: (String) -> String = { it },
+) : BackgroundWorkLease {
     private var title = ""
 
     override suspend fun begin(title: String) {
         this.title = label(title)
-        ForegroundWork.hold(key, this.title)
+        ForegroundWork.hold(key, this.title, detail = detail())
     }
 
-    override suspend fun update(progress: Double) = ForegroundWork.hold(key, title, progress)
+    override suspend fun update(progress: Double) = ForegroundWork.hold(key, title, progress, detail = detail())
 
     override suspend fun end() = ForegroundWork.release(key)
 }

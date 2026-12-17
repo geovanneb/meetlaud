@@ -309,3 +309,179 @@ recording.
 - Apple Developer Forums, [BGContinuedProcessingTask GPU access, no iPhone support?](https://developer.apple.com/forums/thread/816774)
 - [Don't kill my app: Xiaomi](https://dontkillmyapp.com/xiaomi)
 - [UX-1](UX-1-feedback-review.md), [SP-4](SP-4-capture-resilience.md), and decisions D-028, D-034, D-047, D-073, D-079
+
+## Android memory and rendering review, December 2026
+
+At 16 kHz each three-minute mono float window takes 11,520,000 bytes. The default coroutine channel could
+queue 64 windows, about 703 MiB. This is a capacity calculation. The iOS cursor already pulls one window at
+a time. Android now uses a rendezvous channel so the reader can prepare one window during inference, then
+suspends until the consumer takes it. Filtering and leveling reuse the private sample array, avoiding two
+full-window allocations. The unit test compares the result sample for sample with separate filter buffers.
+
+The recorder reads meter levels during drawing. Controls see whole seconds and receive status changes,
+warnings and markers immediately. Progress indicators run continuous animations only for unknown durations.
+
+On a Redmi Note 11 with Android 13, the ten-minute synthetic AAC tests took 41.1 seconds to save from scratch
+and 10.6 seconds after Stop with advance encoding. These are individual debug runs. Repeat them with
+AacAssemblerOnDevice and compare time after Stop separately from total CPU time.
+
+### Model selection
+
+Compare the same audio with a fixed language and speaker settings. Record thermal state, peak memory, decoder
+time and total job time. Automatic captions measure disagreement. Accuracy needs a human reference with turns
+and overlapping speech.
+
+| Task | Public evidence | What to verify locally |
+|---|---|---|
+| Transcription | [Qwen3-ASR multilingual benchmarks](https://huggingface.co/Qwen/Qwen3-ASR-0.6B/blob/main/README.md) include Portuguese in MLS. | Compare Whisper Base and Small first. A challenger needs a mobile runtime and measurements in all four languages. |
+| Speaker turns | [Community-1](https://huggingface.co/pyannote-community/speaker-diarization-community-1) reports 19.9% diarization error on AMI SDM against 22.7% for the legacy pipeline. | Evaluate the complete Android pipeline including clustering. The score cannot be assigned to individual ONNX components. |
+| Voice matching | [WeSpeaker checkpoints](https://github.com/wenet-e2e/wespeaker/blob/master/docs/pretrained.md) report speaker verification results. | Measure false matches and misses across microphones and meetings at the app's threshold. |
+| Summaries and Ask | [Qwen3.5](https://huggingface.co/Qwen/Qwen3.5-2B) reports 61.2 for 2B and 52.1 for 0.8B on non-thinking IFEval. | Check factual support, source timestamps and cancellation with quantized weights. |
+| Search | [Qwen3 Embedding](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B) publishes multilingual MTEB results. | Check cross-language retrieval, latency and index size. |
+
+### Device observations
+
+On the same Redmi, the bundled English clip ran at 0.7 times real time with Small and 2.1 times with Base
+(four threads). Both recovered the test phrase. In a separate 42.496-second Portuguese microphone capture,
+the app logged 355.815 seconds with Small and 69.900 seconds with Base, including speaker separation.
+The first run was under memory pressure during USB testing. Build, cache state and background activity
+differed. These two jobs illustrate the range of waits a person might see. Do not use them as catalog speeds.
+
+Against an aligned 42-second automatic caption excerpt, the word edit distances were 49 for Small and 69 for
+Base over 165 reference words, ignoring case, punctuation and accents. This one excerpt is insufficient to
+change the quality rankings. A second controlled test with three synthesized voices and six turns on the JVM
+separated all three with roughly ten-second turns. With roughly five-second turns the original pipeline merged two
+voices. The Android adapter now checks for a pause inside a local speaker mask before extracting voice prints.
+When a spare channel is available, at least 400 ms of inactivity or quiet between two runs with at least two
+seconds of audible speech each lets the adapter compare them separately. Clustering can still assign both
+prints to one person. The exact-count path and the two-second meeting-wide rule (D-078) are unchanged.
+The iOS adapter receives clustered turns from FluidAudio and has no equivalent ONNX mask.
+
+Two short three-voice dialogues now passed all six assignments each. A single-voice control with pauses
+kept one speaker and an alternating two-voice control kept two. These synthetic cases do not establish a
+real-world error rate. Background noise can mask pauses and simultaneous speakers can still be missed.
+
+The Android speaker adapter now copies selected frames as blocks into one scratch buffer per job. Its mel
+filters iterate over their nonzero weights in the original order. On the host JVM, seven paired runs on ten
+seconds of generated audio gave identical float outputs. Median filter-bank time fell from 9.2 to 4.9 ms.
+This measures only feature extraction. ONNX inference and speaker clustering are separate costs.
+
+### Multilingual microphone replay on the Redmi
+
+Play a mono mix through laptop speakers and record through the phone microphone. Use three speakers,
+one per language, with one second of silence after each excerpt. The short mix has two rounds of 20 s
+each in Portuguese, Spanish and English. The long mix has 64 s each in Portuguese, English and Spanish.
+Keep both recordings and run each model on the same saved input with automatic language and speaker
+count. Count persisted speakers, excluding unassigned segments. Report the app's model run time, which
+includes speaker separation. This is a debug build, one pass per configuration, with changing thermal
+state. No speaker overlap or same-language conversation was tested in this replay.
+
+- The coordinator adds the start of the checkpoint window when saving a phrase. The Android Whisper
+  adapter used to add it too. The 200 s recording produced 12 phrases starting beyond the recording,
+  the last ending at 375 s. WhisperKit already returned times relative to the window.
+- Within each three-minute checkpoint, Android now searches for a low-energy half second to cut the
+  next piece between 15 and 30 s, leaving at least 5 s for the tail. As on iOS, automatic language
+  detection runs per piece when the engine receives no language. Both coordinators retain the original language request throughout a run. A language explicitly
+  chosen by the user stays fixed. A resumed job still uses the language saved with its checkpoint.
+  A failed piece fails the entire checkpoint. Consecutive identical timestamped phrases without
+  pauses or numbers use the same six-repeat marker as loops within a single phrase (D-080).
+- Overlapping ten-second windows can hear the same utterance twice. In the Android ONNX adapter,
+  when either group occurs only within a single window or adjacent pair, use the existing distinctness
+  criterion for merging. Preserve the stricter linkage threshold for two independently recurring groups.
+  Applying the looser criterion everywhere merged two of the three synthetic voices. Repeat the one-,
+  two- and three-voice controls after changing this rule. Exact counts bypass the automatic thresholds.
+- The Android decoder caches the filter coefficients for integral and half-integral sample steps.
+  Other rates retain their fractional positions. iOS uses AVAudioConverter. Both detail screens avoid
+  fetching versions and transcript rows on every speaker progress tick.
+
+In a separate device microbenchmark, run 150 packets of 1,024 deterministic samples at 24 kHz
+through the previous and cached 16 kHz converters, then flush. Alternate their order, check every
+output packet for equality and time with the monotonic clock. After one warm-up pair, five measured
+pairs had medians of 1,403 ms and 61 ms respectively. All packets matched exactly. This speedup
+applies only to resampling, not AAC decoding, speech recognition or voice separation.
+
+For recording UI performance, reset Android gfxinfo at playback start, after 35 s and again after 55 s.
+Before isolating waveform drawing, the median and p95 frame times were 38/73 then 36/73 ms. After the
+change they were 32/73 then 32/77 ms. These were different inputs on a debug build. Tail latency did
+not improve consistently. Measure again on a signed release under matched conditions.
+
+### Final build on the Redmi, and two costs that were not Whisper's
+
+The same two microphone recordings, run again on the final build with automatic language and speaker count.
+Times are from the start of the job to the saved transcript, so they include speaker separation. Debug build,
+one pass each, starting at 32 to 33 °C.
+
+| Recording | Model | Total | Voices (seconds each) | Portuguese | Spanish | English |
+|---|---|---:|---|---:|---:|---|
+| 2 min 13 s | Base | 98 s | 3 (41, 48, 41) | 32/112 | 85/112 | "[Music]" twice |
+| 2 min 13 s | Small | 272 s | 3 (42, 47, 10*) | 58/112 | 106/112 | "[MUSIC]" once |
+| 3 min 20 s | Base | 168 s | 3 (64, 68, 63) | 98/179 | 154/178 | 59 words |
+| 3 min 20 s | Small | 408 s | 3 (64, 65, 68) | 127/179 | 172/178 | 105 words |
+
+\* The third voice in the short Small run is the 10 s "[MUSIC]" phrase, so the English speaker is missing.
+Word counts use the caption overlap described above. Both models now find the three voices with the right time
+each, and no phrase starts after the end of the audio.
+
+**Automatic language encoded every piece twice.** With no language, whisper.cpp v1.9.5 runs the encoder once to
+detect it and again to transcribe the same 30 seconds. Since each piece is now detected on its own, that was
+every piece of the recording. `android/engines/whisper/src/main/cpp/reuse-encoder.patch` keeps the first encoding.
+On a Mac, six 20 s pieces gave the same text in all 12 cases (Base and Small), 32% and 37% faster. On the Redmi,
+the 2 min 13 s recording gave the same transcript with Small in 185 s instead of 272 s, and with Base in 76 s
+instead of 98 s.
+
+**The saved speed counted speaker separation.** Both coordinators stopped the clock after separating voices, so
+Small looked like 0.51 times real time on this phone and Automatic always moved to Base. Timing only the speech
+model, Small ran at 1.03 times real time and Base at 3.1 times.
+
+**Base drops quiet, distant voices.** The English speaker reached the phone about 22 dB below the source. The
+app's leveling raised speech by 16 dB on average, and from that audio Small transcribed the English on a Mac,
+while Base wrote "[BLANK_AUDIO]" or "[Music]". On the phone, Small wrote "[MUSIC]" for the same piece: it sits
+at the edge, and turning flash attention off on the Mac gives the same "[MUSIC]", even with the language set to
+English. Suppressing non-speech tags recovers the English with Small, writes nothing for pink noise, and still
+writes "Thank you." over a pure tone. With Base it invents unrelated text. A retry with suppression for pieces
+that come back as a single tag needs its own evaluation before it ships.
+
+### An 18-minute meeting in seven languages
+
+A montage of ten speakers in Portuguese, English, Spanish, French, German, Dutch, and Japanese, one turn
+each and some speaking twice, about one minute per turn. The clips come from openly licensed language
+samples and the FLEURS dataset (CC BY 4.0), and each has its own reference text. The laptop speakers
+played it, and the Redmi recorded 18 min 7 s through its microphone at a meter's distance. Wrong words
+are counted per turn and averaged without Japanese. Japanese is scored by characters. Debug build, automatic
+language and speaker count.
+
+| Model and cut rule | Speech | Voices | Wrong words | en | es | fr | de | nl | pt | ja (chars) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base, cut in the last half | 510 s | about 460 s | 54.9% | 88 | 39 | 44 | 71 | 72 | 42 | 40 |
+| Small, cut in the last half | 963 s | not timed | 38.1% | 83 | 23 | 35 | 39 | 36 | 32 | 31 |
+| Small, cut from 8 s | 1175 s | 310 s | 28.5% | 55 | 15 | 17 | 39 | 24 | 26 | 26 |
+| Large v3 on a Mac, each turn alone, clean audio | | | 10.8% | | | | | | | 14 |
+
+**Turns that changed language came out translated.** Each piece of up to 30 s gets one language. The cut
+searched only the last half of the piece, and leaned toward its end, so 10 of 17 turn changes sat inside a
+piece. The second speaker then came out in the first one's language: English written as Portuguese, French
+as Spanish. The cut now searches from the eighth second and leans only a little toward the end. That leaves
+2 of 17 turn changes inside a piece, with 15% more pieces. Searching from 5 s or 12 s gave the same accuracy
+in a Mac replay of the phone's audio, but 12 s left 6 changes inside a piece. iOS cut with WhisperKit's
+`VADAudioChunker`, which has the same last-half rule, and now uses the same cut as Android.
+
+**The better cut costs time on Small.** Whisper encodes 30 s whatever the piece's length, so speech took 22%
+longer. Shrinking the encoder context to the piece (`audio_ctx`) was worse on both counts in the Mac replay:
+29.3% wrong words instead of 26.2%, and slower. A milder lean saved 2 of 54 pieces. Base gains little from the
+new cut (55.1% to 54.3% in the replay). It loses English almost entirely in this room.
+
+**Shorter voice prints are not worth it.** Each 10 s WeSpeaker print costs about 1.1 s on the Redmi (MLAS,
+4 threads; XNNPACK took 4.2 s). Prints of 5 s found the same speakers on this meeting and on the two earlier
+microphone recordings, but saved only 2% to 6% of the separation time on a Mac. Prints of 3 s saved about a
+quarter, and split one of the earlier recordings into 6 voices instead of 3.
+
+**Two waits that were not the model's.** Opening the app starts the search index for Chat, which held the
+model slot, and a transcription started a minute later waited two minutes "In queue". The index now steps
+aside while a meeting is transcribed and picks up again after. The time shown before a transcription left out
+voice separation, so an 18-minute meeting announced as about 20 minutes took 25. Separation now keeps its own
+speed. The final build announced "about 25 min" and started 20 s after the tap.
+
+**Background.** All three runs went on with the app in the background and the screen off, and one run went on
+after the app was swiped away from recent apps. The foreground service kept the process, the CPU stayed at
+2.4 GHz, and the battery stayed at 34 to 36 °C. The notification shows the meeting's name, "Working on this
+meeting", and the progress.

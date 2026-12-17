@@ -26,6 +26,36 @@ public enum TranscriptCleanup {
         return output
     }
 
+    /// A decoder loop can span several timestamped segments. Keep the whole time range and
+    /// never cross a pause, a change of text or a checkpoint (D-080).
+    public static func foldRepeats(_ segments: [SpeechSegment]) -> [SpeechSegment] {
+        guard segments.count >= loop else { return segments }
+        var output: [SpeechSegment] = []
+        var index = 0
+        while index < segments.count {
+            let first = segments[index]
+            let text = first.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            var end = index + 1
+            while end < segments.count,
+                  abs(segments[end].start - segments[end - 1].end) < 0.001,
+                  segments[end].text.trimmingCharacters(in: .whitespacesAndNewlines) == text
+            {
+                end += 1
+            }
+            if end - index >= loop, text.contains(where: \.isLetter), !text.contains(where: \.isNumber) {
+                output.append(SpeechSegment(
+                    start: first.start,
+                    end: segments[end - 1].end,
+                    text: text + " [×\(end - index)]",
+                ))
+            } else {
+                output.append(contentsOf: segments[index ..< end])
+            }
+            index = end
+        }
+        return output
+    }
+
     /// Whether the text holds a word: a letter or a digit, in any script. A model that does not know the language
     /// can return only "," or "…", which is no speech at all.
     public static func hasWords(_ text: String) -> Bool {

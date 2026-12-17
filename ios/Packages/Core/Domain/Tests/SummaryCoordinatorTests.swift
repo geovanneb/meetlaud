@@ -262,12 +262,13 @@ struct SummaryCoordinatorTests {
         await harness.transcripts.save(Transcript(
             recordingID: harness.id,
             modelID: "m",
-            language: "ja",
+            // A label the text does not contradict. One it does gives way: see SummaryLanguageCoordinatorTests.
+            language: "fr",
             isComplete: true,
         ))
         try await harness.coordinator.enqueue(harness.id, template: template, modelID: "llm", language: nil)
         try await harness.finished()
-        #expect(await harness.engine.requests.first?.system.contains("Write in Japanese (日本語)") == true)
+        #expect(await harness.engine.requests.first?.system.contains("Write in French") == true)
     }
 
     @Test func `a recording with no transcript ends without touching the model`() async throws {

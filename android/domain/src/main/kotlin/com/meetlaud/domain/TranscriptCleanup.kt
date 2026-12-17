@@ -27,6 +27,29 @@ object TranscriptCleanup {
         return output.toString()
     }
 
+    /** Fold a decoder loop across timestamps, preserving its range and stopping at a pause (D-080). */
+    fun foldRepeats(segments: List<SpeechSegment>): List<SpeechSegment> {
+        if (segments.size < LOOP) return segments
+        val output = mutableListOf<SpeechSegment>()
+        var index = 0
+        while (index < segments.size) {
+            val first = segments[index]
+            val text = first.text.trimmedWhitespace()
+            var end = index + 1
+            while (end < segments.size &&
+                kotlin.math.abs(segments[end].start - segments[end - 1].end) < 0.001 &&
+                segments[end].text.trimmedWhitespace() == text
+            ) end++
+            if (end - index >= LOOP && text.codePoints().anyMatch(::isLetter) && text.codePoints().noneMatch(::isNumber)) {
+                output += SpeechSegment(first.start, segments[end - 1].end, "$text [×${end - index}]")
+            } else {
+                output.addAll(segments.subList(index, end))
+            }
+            index = end
+        }
+        return output
+    }
+
     /** Whether the text holds a word: a letter or a digit, in any script. */
     fun hasWords(text: String): Boolean {
         // Whisper can emit this annotation for silence; it is not something a participant said.

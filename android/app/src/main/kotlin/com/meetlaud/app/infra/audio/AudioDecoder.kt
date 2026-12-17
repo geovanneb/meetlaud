@@ -126,31 +126,60 @@ class Resampler(private val from: Int, private val to: Int) {
     /** Position of the next output sample, in source samples, relative to the start of `history`. */
     private var position = half.toDouble()
 
+    // The recorder produces 24 kHz and Whisper consumes 16 kHz. The sampling positions alternate
+    // between whole and half samples, so every output uses one of just two sets of coefficients.
+    // Integer ratios (including 48 to 16 kHz) only need the first set.
+    private val kernels = when {
+        from == to -> emptyArray()
+        from % to == 0 -> arrayOf(kernel(0.0))
+        (2L * from) % to == 0L -> arrayOf(kernel(0.0), kernel(0.5))
+        else -> emptyArray()
+    }
+
+    private class Kernel(val weights: DoubleArray, val total: Double)
+
+    private fun coefficient(distance: Double): Double {
+        val x = distance * cutoff
+        val sinc = if (x == 0.0) 1.0 else sin(PI * x) / (PI * x)
+        return sinc * (0.5 + 0.5 * cos(PI * distance / half))
+    }
+
+    private fun kernel(phase: Double): Kernel {
+        val weights = DoubleArray(2 * half) { coefficient(phase + half - 1 - it) }
+        return Kernel(weights, weights.sum())
+    }
+
     fun process(input: FloatArray, flush: Boolean = false): FloatArray {
         if (from == to) return input
         val padded = if (flush) input + FloatArray(half) else input
         val buffer = history + padded
-        val output = ArrayList<Float>((padded.size / ratio).toInt() + 4)
+        // A primitive array avoids boxing each output sample and collecting it into a second array.
+        val available = (buffer.size - half - position).coerceAtLeast(0.0)
+        val output = FloatArray(kotlin.math.ceil(available / ratio).toInt() + if (kernels.isEmpty()) 1 else 0)
+        var count = 0
         while (position + half < buffer.size) {
-            output.add(sample(buffer, position))
+            output[count++] = sample(buffer, position)
             position += ratio
         }
-        val keep = maxOf(0, floor(position).toInt() - half)
+        val keep = (floor(position).toInt() - half).coerceIn(0, buffer.size)
         history = buffer.copyOfRange(keep, buffer.size)
         position -= keep
-        return output.toFloatArray()
+        return if (count == output.size) output else output.copyOf(count)
     }
 
     private fun sample(buffer: FloatArray, at: Double): Float {
         val center = floor(at).toInt()
+        val start = center - half + 1
         var sum = 0.0
+        if (kernels.isNotEmpty()) {
+            val kernel = kernels[if (at == center.toDouble()) 0 else 1]
+            for (i in kernel.weights.indices) sum += buffer[start + i] * kernel.weights[i]
+            return (sum / kernel.total).toFloat()
+        }
+        // Other rates, such as 44.1 kHz imports, retain their original fractional sampling positions.
         var weight = 0.0
-        for (index in center - half + 1..center + half) {
-            if (index < 0 || index >= buffer.size) continue
-            val x = (at - index) * cutoff
-            val sinc = if (x == 0.0) 1.0 else sin(PI * x) / (PI * x)
-            val window = 0.5 + 0.5 * cos(PI * (at - index) / half)
-            val w = sinc * window
+        for (index in start..center + half) {
+            val w = coefficient(at - index)
             sum += buffer[index] * w
             weight += w
         }

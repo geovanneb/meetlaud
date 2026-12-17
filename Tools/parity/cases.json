@@ -63,6 +63,38 @@
   }
  },
  {
+  "id": "foldRepeats-1",
+  "fn": "foldRepeats",
+  "args": {
+   "text": " Echo ",
+   "count": 6
+  }
+ },
+ {
+  "id": "foldRepeats-2",
+  "fn": "foldRepeats",
+  "args": {
+   "text": "Room 3",
+   "count": 7
+  }
+ },
+ {
+  "id": "foldRepeats-3",
+  "fn": "foldRepeats",
+  "args": {
+   "text": "ありがとう",
+   "count": 5
+  }
+ },
+ {
+  "id": "foldRepeats-4",
+  "fn": "foldRepeats",
+  "args": {
+   "text": "sim",
+   "count": 14
+  }
+ },
+ {
   "id": "hasWords-1",
   "fn": "hasWords",
   "args": {
@@ -385,6 +417,94 @@
   "args": {
    "text": "Kenji",
    "language": "pt"
+  }
+ },
+ {
+  "id": "transcriptLanguage-1",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "ru",
+   "text": "We will send the budget to the team by Friday, and the plan is ready for review. We will send the budget to the team by Friday, and the plan is ready for review. "
+  }
+ },
+ {
+  "id": "transcriptLanguage-2",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "en",
+   "text": "We will send the budget to the team by Friday, and the plan is ready for review. We will send the budget to the team by Friday, and the plan is ready for review. "
+  }
+ },
+ {
+  "id": "transcriptLanguage-3",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "en",
+   "text": "A equipe vai enviar o orçamento até sexta-feira, e o plano está pronto para revisão. A equipe vai enviar o orçamento até sexta-feira, e o plano está pronto para revisão. "
+  }
+ },
+ {
+  "id": "transcriptLanguage-4",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "pt",
+   "text": "El equipo va a enviar el presupuesto el viernes, y el plan está listo para la revisión. El equipo va a enviar el presupuesto el viernes, y el plan está listo para la revisión. "
+  }
+ },
+ {
+  "id": "transcriptLanguage-5",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "ko",
+   "text": "チームは金曜日までに予算を送ります。計画は確認の準備ができています。チームは金曜日までに予算を送ります。計画は確認の準備ができています。"
+  }
+ },
+ {
+  "id": "transcriptLanguage-6",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "ja",
+   "text": "We will send the budget to the team by Friday, and the plan is ready for review. We will send the budget to the team by Friday, and the plan is ready for review. "
+  }
+ },
+ {
+  "id": "transcriptLanguage-7",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "ru",
+   "text": "Команда отправит бюджет в пятницу, и план готов к проверке. Команда отправит бюджет в пятницу, и план готов к проверке. "
+  }
+ },
+ {
+  "id": "transcriptLanguage-8",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "fr",
+   "text": "Nous allons envoyer le budget à l'équipe vendredi, et le plan est prêt pour la revue. Nous allons envoyer le budget à l'équipe vendredi, et le plan est prêt pour la revue. "
+  }
+ },
+ {
+  "id": "transcriptLanguage-9",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "ru",
+   "text": "Nous allons envoyer le budget à l'équipe vendredi, et le plan est prêt pour la revue. Nous allons envoyer le budget à l'équipe vendredi, et le plan est prêt pour la revue. "
+  }
+ },
+ {
+  "id": "transcriptLanguage-10",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": "ru",
+   "text": "Thank you."
+  }
+ },
+ {
+  "id": "transcriptLanguage-11",
+  "fn": "transcriptLanguage",
+  "args": {
+   "saved": null,
+   "text": "We will send the budget to the team by Friday, and the plan is ready for review. We will send the budget to the team by Friday, and the plan is ready for review. "
   }
  },
  {
@@ -1666,6 +1786,24 @@
      "due": "6",
      "isDone": false,
      "needsReview": false
+    },
+    {
+     "id": "DDDDDDDD-0000-0000-0000-000000000026",
+     "text": "Print ads dropped",
+     "sourceTime": 0,
+     "owner": null,
+     "due": null,
+     "isDone": false,
+     "needsReview": false
+    },
+    {
+     "id": "DDDDDDDD-0000-0000-0000-000000000027",
+     "text": "Spring campaign planning",
+     "sourceTime": 0,
+     "owner": null,
+     "due": null,
+     "isDone": false,
+     "needsReview": false
     }
    ],
    "segments": [
@@ -1844,6 +1982,24 @@
      "sourceTime": null,
      "owner": "Lumen Bikes",
      "due": "6",
+     "isDone": false,
+     "needsReview": false
+    },
+    {
+     "id": "DDDDDDDD-0000-0000-0000-000000000026",
+     "text": "Print ads dropped",
+     "sourceTime": 0,
+     "owner": null,
+     "due": null,
+     "isDone": false,
+     "needsReview": false
+    },
+    {
+     "id": "DDDDDDDD-0000-0000-0000-000000000027",
+     "text": "Spring campaign planning",
+     "sourceTime": 0,
+     "owner": null,
+     "due": null,
      "isDone": false,
      "needsReview": false
     }

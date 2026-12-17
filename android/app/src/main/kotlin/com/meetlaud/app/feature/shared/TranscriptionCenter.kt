@@ -60,7 +60,11 @@ class TranscriptionCenter(private val coordinator: TranscriptionCoordinator, pri
         val model = manager.model(ModelRole.TRANSCRIPTION, language) ?: return null
         val snapshot = manager.makeSnapshot()
         val speed = snapshot.fits[ModelRole.TRANSCRIPTION]?.firstOrNull { it.model.id == model.id }?.speed ?: SpeedEvidence.Unknown
-        return TranscribePlan(duration, speed, snapshot.rightNow, snapshot.condition.isCharging)
+        // Separating voices runs over the whole meeting after the text, and on a slow phone takes about as long.
+        val voices = if (!coordinator.canSeparateSpeakers()) null else manager.model(ModelRole.SPEAKER_SEPARATION, null)?.let { voice ->
+            snapshot.fits[ModelRole.SPEAKER_SEPARATION]?.firstOrNull { it.model.id == voice.id }?.speed
+        }
+        return TranscribePlan(duration, speed, snapshot.rightNow, snapshot.condition.isCharging, voices ?: SpeedEvidence.Unknown)
     }
 
     suspend fun canSeparateSpeakers(): Boolean = coordinator.canSeparateSpeakers()

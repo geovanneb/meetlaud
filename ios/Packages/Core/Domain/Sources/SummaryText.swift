@@ -196,7 +196,17 @@ public enum SummaryValidator {
         sameLanguage: Bool = true,
     ) -> SummaryItem {
         var item = item
-        let source = item.sourceTime.flatMap { closest(to: $0, in: segments) }
+        var source = item.sourceTime.flatMap { closest(to: $0, in: segments) }
+        // Small models sometimes fill in [0] for unrelated facts. Keep the note for review without
+        // linking it to a greeting. Translations and very short items lack enough comparable words.
+        if sameLanguage, item.sourceTime == 0, let opening = source {
+            let terms = CitationInference.words(in: item.text)
+            if terms.count >= CitationInference.minimumShared,
+               terms.isDisjoint(with: CitationInference.words(in: opening.text))
+            {
+                source = nil
+            }
+        }
         // A citation that points at nothing is worse than none: the link would look like proof.
         item.sourceTime = source?.start
         // Models fill an empty date with a plausible one, and a wrong deadline is worse than none.

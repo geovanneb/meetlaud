@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -25,14 +26,17 @@ import androidx.compose.ui.unit.dp
 
 /** Bars for recent audio levels, newest on the right, as WaveformView.swift. Hidden from TalkBack. */
 @Composable
-fun WaveformView(levels: List<Float>, isActive: Boolean, modifier: Modifier = Modifier) {
+fun WaveformView(levels: () -> List<Float>, isActive: Boolean, modifier: Modifier = Modifier) {
     val color = if (isActive) Ds.record.value else Ds.secondaryText.value
-    Canvas(modifier.clearAndSetSemantics {}) {
+    // Meter ticks update this display list without redrawing the surrounding recorder controls.
+    Canvas(modifier.graphicsLayer {}.clearAndSetSemantics {}) {
         val bar = 3.dp.toPx()
-        val gap = 3.dp.toPx()
+        val gap = bar
         val count = (size.width / (bar + gap)).toInt()
-        levels.takeLast(count).reversed().forEachIndexed { offset, level ->
-            val height = maxOf(3.dp.toPx(), level * size.height)
+        val history = levels()
+        for (offset in 0 until minOf(count, history.size)) {
+            val level = history[history.lastIndex - offset]
+            val height = maxOf(bar, level * size.height)
             drawRoundRect(color, Offset(size.width - (offset + 1) * (bar + gap), (size.height - height) / 2), Size(bar, height), CornerRadius(bar / 2))
         }
     }

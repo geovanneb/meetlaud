@@ -17,7 +17,7 @@ public actor SummaryCoordinator {
     public typealias ModelResolver = @Sendable (String) -> (model: ModelDescriptor, folder: URL?)?
 
     private let store: any SummaryStore
-    private let transcripts: any TranscriptStore
+    let transcripts: any TranscriptStore
     private let speakers: any SpeakerStore
     let engine: any LanguageModelEngine
     let arbiter: ModelArbiter
@@ -233,7 +233,7 @@ extension SummaryCoordinator {
 
         let people = try await speakers.speakers(for: job.recordingID)
         let lines = TranscriptFormatter.lines(segments: segments, speakers: people)
-        let spoken = try await transcripts.transcript(for: job.recordingID)?.language
+        let spoken = try await spokenLanguage(of: job.recordingID, segments: segments)
 
         let duration = segments.last?.end ?? 0
         try await prepareNotes(&job, lines: lines, duration: duration, language: spoken)

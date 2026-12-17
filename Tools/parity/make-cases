@@ -79,6 +79,8 @@ for text in [
     "banana banana banana banana banana banana bananas",
 ]:
     add("markRepeats", text=text)
+for text, count in [(" Echo ", 6), ("Room 3", 7), ("ありがとう", 5), ("sim", 14)]:
+    add("foldRepeats", text=text, count=count)
 for text in [",", "…", "[BLANK_AUDIO]", " [BLANK_AUDIO] ", "ok", "42", "えー", "...!?"]:
     add("hasWords", text=text)
 
@@ -113,6 +115,21 @@ for text, language in [
     ("Kenji", "pt"),
 ]:
     add("languageWrong", text=text, language=language)
+
+for saved, text in [
+    ("ru", 'We will send the budget to the team by Friday, and the plan is ready for review. We will send the budget to the team by Friday, and the plan is ready for review. '),
+    ("en", 'We will send the budget to the team by Friday, and the plan is ready for review. We will send the budget to the team by Friday, and the plan is ready for review. '),
+    ("en", 'A equipe vai enviar o orçamento até sexta-feira, e o plano está pronto para revisão. A equipe vai enviar o orçamento até sexta-feira, e o plano está pronto para revisão. '),
+    ("pt", 'El equipo va a enviar el presupuesto el viernes, y el plan está listo para la revisión. El equipo va a enviar el presupuesto el viernes, y el plan está listo para la revisión. '),
+    ("ko", 'チームは金曜日までに予算を送ります。計画は確認の準備ができています。チームは金曜日までに予算を送ります。計画は確認の準備ができています。'),
+    ("ja", 'We will send the budget to the team by Friday, and the plan is ready for review. We will send the budget to the team by Friday, and the plan is ready for review. '),
+    ("ru", 'Команда отправит бюджет в пятницу, и план готов к проверке. Команда отправит бюджет в пятницу, и план готов к проверке. '),
+    ("fr", "Nous allons envoyer le budget à l'équipe vendredi, et le plan est prêt pour la revue. Nous allons envoyer le budget à l'équipe vendredi, et le plan est prêt pour la revue. "),
+    ("ru", "Nous allons envoyer le budget à l'équipe vendredi, et le plan est prêt pour la revue. Nous allons envoyer le budget à l'équipe vendredi, et le plan est prêt pour la revue. "),
+    ("ru", "Thank you."),
+    (None, 'We will send the budget to the team by Friday, and the plan is ready for review. We will send the budget to the team by Friday, and the plan is ready for review. '),
+]:
+    add("transcriptLanguage", saved=saved, text=text)
 
 for text in ["What did Ana say about the budget?", "予算について何が決まりましたか", "Quem vai fazer o roteiro?",
              "a an of to be or", "Lumen Bikes, Lumen bikes, LUMEN"]:
@@ -207,6 +224,8 @@ to_validate = [
     item(23, "Approve cut", 99, "Marta", "-"),
     item(24, "Speaker 3 invites", 80, "speaker 3", None),
     item(25, "No time", None, "Lumen Bikes", "6"),
+    item(26, "Print ads dropped", 0),
+    item(27, "Spring campaign planning", 0),
 ]
 add("validate", items=to_validate, segments=meeting, speakers=speakers, sameLanguage=True)
 add("validate", items=to_validate, segments=meeting, speakers=speakers, sameLanguage=False)

@@ -248,6 +248,9 @@ func stats(_ value: JSONValue?) -> [ModelRunStat] {
 func run(_ c: Case) -> String {
     let a = c.args
     switch c.fn {
+    case "foldRepeats":
+        let run = (0 ..< a.int("count")).map { SpeechSegment(start: Double($0), end: Double($0 + 1), text: a.string("text")) }
+        return TranscriptCleanup.foldRepeats(run).map { "\(Int($0.start))-\(Int($0.end)) \($0.text)" }.joined(separator: "|")
     case "markRepeats": return TranscriptCleanup.markRepeats(a.string("text"))
     case "hasWords": return "\(TranscriptCleanup.hasWords(a.string("text")))"
     case "vocabulary":
@@ -264,6 +267,8 @@ func run(_ c: Case) -> String {
             TranscriptionHints.from(applied).joined(separator: "|")
     case "polish": return TranscriptPolish.polish(a.string("text"))
     case "languageWrong": return "\(LanguageCheck.isWrong(a.string("text"), for: a.string("language")))"
+    case "transcriptLanguage":
+        return LanguageCheck.transcriptLanguage(saved: a.optionalString("saved"), text: a.string("text")) ?? "nil"
     case "queryTerms": return QueryTerms.terms(in: a.string("text")).joined(separator: "|")
     case "answerParse":
         let result = AnswerParser.parse(a.string("text"), excerpts: excerpts(a["excerpts"]))

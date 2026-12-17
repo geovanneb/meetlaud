@@ -191,6 +191,7 @@ struct TranscriptionCoordinatorTests {
         let transcript = await harness.store.transcript(for: harness.id)
         #expect(transcript?.isComplete == true)
         #expect(transcript?.language == "pt", "Detected language is kept")
+        #expect(await harness.engine.requestedLanguages == [nil, nil, nil])
     }
 
     @Test func `finishing records real speed`() async throws {
@@ -201,6 +202,7 @@ struct TranscriptionCoordinatorTests {
             try await Task.sleep(for: .milliseconds(2))
         }
         #expect(await harness.store.allStats.first?.audioDuration == 500)
+        #expect(await harness.engine.requestedLanguages == ["en", "en", "en"], "A chosen language stays fixed")
     }
 
     @Test func `the engine is released when the queue empties`() async throws {

@@ -18,12 +18,14 @@ object KaldiFbank {
     private const val SHIFT = 160
     private const val FFT = 512
     private val window = DoubleArray(FRAME) { 0.54 - 0.46 * cos(2 * PI * it / (FRAME - 1)) }
-    private val banks: Array<DoubleArray> = melBanks()
+    // Each triangular filter covers only a few FFT bins. Keep its nonzero span in frequency order.
+    private class Filter(val first: Int, val weights: DoubleArray)
+    private val banks = melBanks()
     private val epsilon = Math.ulp(1.0f).toDouble()
 
     private fun mel(frequency: Double) = 1127.0 * ln(1 + frequency / 700.0)
 
-    private fun melBanks(): Array<DoubleArray> {
+    private fun melBanks(): Array<Filter> {
         val low = mel(20.0)
         val high = mel(8000.0)
         val step = (high - low) / (BINS + 1)
@@ -31,11 +33,12 @@ object KaldiFbank {
             val left = low + bin * step
             val center = left + step
             val right = center + step
-            DoubleArray(FFT / 2 + 1) { index ->
-                if (index == FFT / 2) return@DoubleArray 0.0
+            val weights = DoubleArray(FFT / 2) { index ->
                 val m = mel(index * SAMPLE_RATE.toDouble() / FFT)
                 max(0.0, min((m - left) / (center - left), (right - m) / (right - center)))
             }
+            val first = weights.indexOfFirst { it > 0.0 }
+            Filter(first, weights.copyOfRange(first, weights.indexOfLast { it > 0.0 } + 1))
         }
     }
 
@@ -65,9 +68,9 @@ object KaldiFbank {
             for (bin in 0 until BINS) {
                 val bank = banks[bin]
                 var energy = 0.0
-                for (k in 0..FFT / 2) {
-                    val weight = bank[k]
-                    if (weight != 0.0) energy += weight * (real[k] * real[k] + imaginary[k] * imaginary[k])
+                for (i in bank.weights.indices) {
+                    val k = bank.first + i
+                    energy += bank.weights[i] * (real[k] * real[k] + imaginary[k] * imaginary[k])
                 }
                 val log = ln(max(energy, epsilon))
                 row[bin] = log.toFloat()

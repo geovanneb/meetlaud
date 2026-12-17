@@ -185,7 +185,11 @@ class LiveCaptureEngine(context: Context) : AudioCaptureEngine {
     }
 
     companion object {
-        /** Perceptual level from 0 to 1, for the waveform, the same curve as iOS: -55 dB to 0 dB. */
+        /**
+         * Perceptual level from 0 to 1, for the waveform, the same curve as iOS: -70 dB to -10 dB. The microphone runs
+         * without automatic gain, and a voice across a meeting table arrives near -55 dB, which a scale starting there
+         * drew as silence while people talked.
+         */
         fun level(buffer: ShortArray, count: Int): Float {
             if (count <= 0) return 0f
             var sum = 0.0
@@ -195,7 +199,7 @@ class LiveCaptureEngine(context: Context) : AudioCaptureEngine {
             }
             val rms = sqrt(sum / count)
             val decibels = 20 * log10(maxOf(rms, 0.000_01))
-            return ((decibels + 55) / 55).coerceIn(0.0, 1.0).toFloat()
+            return ((decibels + 70) / 60).coerceIn(0.0, 1.0).toFloat()
         }
     }
 }

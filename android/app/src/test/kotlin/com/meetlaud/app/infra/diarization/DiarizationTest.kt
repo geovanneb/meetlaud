@@ -41,6 +41,16 @@ class DiarizationTest {
         for (bin in 0 until KaldiFbank.BINS) assertEquals(0.0, features.sumOf { it[bin].toDouble() } / features.size, 1e-3)
     }
 
+    @Test fun overlappingWindowsDoNotIndependentlyConfirmASimilarVoice() {
+        val first = floatArrayOf(1f, 0f, 0f)
+        val variant = floatArrayOf(0.6f, 0.8f, 0f)
+        val other = floatArrayOf(0f, 0f, 1f)
+        val voices = listOf(first, variant, other, variant, first, other)
+        assertEquals(listOf(0, 0, 1, 0, 0, 1), SpeakerClustering.cluster(voices, windows = listOf(0, 1, 1, 2, 3, 4)).toList())
+        assertEquals(3, SpeakerClustering.cluster(voices, windows = listOf(0, 1, 1, 3, 3, 4)).toSet().size)
+        assertEquals(3, SpeakerClustering.cluster(voices, count = 3).toSet().size)
+    }
+
     @Test fun clusteringGroupsCloseVoicesAndKeepsCountWhenAsked() {
         fun voice(base: Int, noise: Int) = SpeakerClustering.normalized(FloatArray(8) { if (it == base) 1f else 0.05f * ((it + noise) % 3) })
         val voices = List(30) { voice(it % 3, it) }

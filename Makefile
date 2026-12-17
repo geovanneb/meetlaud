@@ -56,7 +56,7 @@ android-lint:
 	$(GRADLE) lint
 
 android-test:
-	$(GRADLE) testDebugUnitTest
+	$(GRADLE) :domain:test testDebugUnitTest
 
 ## Runs on the phone connected over USB, or an emulator (adb devices must list one).
 android-test-ui:

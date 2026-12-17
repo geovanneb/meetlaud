@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.meetlaud.app.infra.audio.SpeechWindowReader
 import com.meetlaud.app.infra.modeldelivery.BundledCatalog
 import com.meetlaud.app.infra.modeldelivery.ModelDownloader
+import com.meetlaud.domain.AudioWindow
 import com.meetlaud.domain.InstallState
 import com.meetlaud.domain.LanguageRequest
 import com.meetlaud.domain.ModelDescriptor
@@ -58,7 +59,8 @@ class EngineTests {
         val engine = WhisperCppEngine()
         engine.prepare(model, folder)
         val started = System.nanoTime()
-        val result = engine.transcribe(window, "en")
+        // Simulate a later window. Engine timestamps must still start relative to the clip.
+        val result = engine.transcribe(AudioWindow(180.0, 180.0 + window.end, window.samples), "en")
         val seconds = (System.nanoTime() - started) / 1e9
         engine.unload()
         val text = result.segments.joinToString(" ") { it.text }
@@ -66,7 +68,7 @@ class EngineTests {
         assertEquals("en", result.language)
         // The clip is a public domain reading of The Art of War, the part about the five constant factors.
         assertTrue(text, text.contains("moral law", ignoreCase = true))
-        assertTrue(result.segments.all { it.start >= window.start && it.end <= window.end + 1 })
+        assertTrue(result.segments.all { it.start >= 0 && it.end <= window.end + 1 })
     }
 
     /**

@@ -174,6 +174,10 @@ class ParityTest {
     // MARK: - Running
 
     private fun run(fn: String, a: JsonObject): String = when (fn) {
+        "foldRepeats" -> {
+            val run = List(a.int("count")) { SpeechSegment(it.toDouble(), it + 1.0, a.str("text")) }
+            TranscriptCleanup.foldRepeats(run).joinToString("|") { "${it.start.toInt()}-${it.end.toInt()} ${it.text}" }
+        }
         "markRepeats" -> TranscriptCleanup.markRepeats(a.str("text"))
         "hasWords" -> "${TranscriptCleanup.hasWords(a.str("text"))}"
         "vocabulary" -> {
@@ -186,6 +190,7 @@ class ParityTest {
         }
         "polish" -> TranscriptPolish.polish(a.str("text"))
         "languageWrong" -> "${LanguageCheck.isWrong(a.str("text"), a.str("language"))}"
+        "transcriptLanguage" -> LanguageCheck.transcriptLanguage(a.optStr("saved"), a.str("text")) ?: "nil"
         "queryTerms" -> QueryTerms.terms(a.str("text")).joinToString("|")
         "answerParse" -> {
             val result = AnswerParser.parse(a.str("text"), excerpts(a.arr("excerpts")))

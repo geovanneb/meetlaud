@@ -180,7 +180,9 @@ object SummaryPrompts {
                 "Write nothing else. $rule$about\n" +
                 SAFETY,
             // Repeated last, because the end of a prompt is what a small model follows best.
-            prompt = "Section: ${SectionGuide.describe(section)}\n\n<transcript>\n${notes.joinToString("\n")}\n</transcript>\n\n$rule",
+            prompt = "Section: ${SectionGuide.describe(section)}\n\n<transcript>\n${notes.joinToString("\n")}\n</transcript>\n\n" +
+                "For each item, find its supporting line first. Start the item with that line's exact bracketed number. " +
+                "Use [0] only for a fact stated on the [0] line.\n$rule",
             maxTokens = 500,
         )
     }

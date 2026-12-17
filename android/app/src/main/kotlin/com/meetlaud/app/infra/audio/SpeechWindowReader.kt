@@ -5,6 +5,7 @@ import com.meetlaud.domain.AudioWindowSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -44,6 +45,8 @@ class SpeechWindowReader(
 
     override suspend fun duration(file: File): Double = withContext(Dispatchers.IO) { AudioDecoder(file, SAMPLE_RATE).use { it.duration } }
 
+    // Fuse with flowOn so only the window being processed and one being prepared can coexist.
+    // The default channel can queue 64 three-minute FloatArrays (about 703 MiB).
     override fun windows(file: File, from: Double): Flow<AudioWindow> = flow {
         AudioDecoder(file, SAMPLE_RATE, from).use { decoder ->
             val target = (windowDuration * SAMPLE_RATE).toInt()
@@ -69,8 +72,8 @@ class SpeechWindowReader(
                 count -= cut
                 val start = position
                 position += cut.toDouble() / SAMPLE_RATE
-                emit(AudioWindow(start, position, conditioner?.process(samples) ?: samples))
+                emit(AudioWindow(start, position, conditioner?.processInPlace(samples) ?: samples))
             }
         }
-    }.flowOn(Dispatchers.Default)
+    }.flowOn(Dispatchers.Default).buffer(0)
 }

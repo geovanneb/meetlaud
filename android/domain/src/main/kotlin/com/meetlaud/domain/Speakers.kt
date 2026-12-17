@@ -88,6 +88,9 @@ class SpeakerPipeline(
     /** Whether there is anything to run. With no model, transcripts simply have no speakers. */
     suspend fun isAvailable(): Boolean = model() != null
 
+    /** The voice model that runs, whose speed is recorded so the time before a transcription can count it. */
+    suspend fun modelID(): String? = model()?.first?.id
+
     suspend fun run(id: RecordingID, file: File, count: SpeakerCount = SpeakerCount.Automatic, progress: (Double) -> Unit = {}) {
         val (descriptor, folder) = model() ?: return
         engine.prepare(descriptor, folder)

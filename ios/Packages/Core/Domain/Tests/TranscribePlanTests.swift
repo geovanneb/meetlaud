@@ -34,6 +34,19 @@ struct TranscribePlanTests {
         #expect(!plan.canWaitForCharger)
     }
 
+    @Test func `separating voices adds its own time`() {
+        // An 18-minute meeting on a slow phone: the text at about real time, then the voices at 2.4 times.
+        let plan = TranscribePlan(
+            duration: 1087, speed: .measured(1.03), rightNow: .great, isCharging: true, voices: .measured(2.36),
+        )
+        #expect(plan.minutes == 26 ... 26, "18 minutes for the text alone left out the 8 that the voices take")
+        let estimated = TranscribePlan(
+            duration: 3600, speed: .estimated(low: 4, high: 8), rightNow: .great, isCharging: true,
+            voices: .estimated(low: 2, high: 4),
+        )
+        #expect(estimated.minutes == 23 ... 45)
+    }
+
     @Test func `even a tiny job takes at least a minute`() {
         let plan = TranscribePlan(duration: 5, speed: .measured(30), rightNow: .great, isCharging: true)
         #expect(plan.minutes == 1 ... 1)
