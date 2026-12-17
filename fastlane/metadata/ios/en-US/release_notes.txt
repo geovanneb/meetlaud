@@ -1,0 +1,5 @@
+• When people switch languages, each one's words stay in the language they spoke, instead of coming out translated.
+• Summaries in "the language of the meeting" use the language people really spoke.
+• Transcription starts right away, and the time shown before it includes separating voices.
+• The speakers card asks how many people spoke, and suggests a name when it recognizes a voice.
+• The recording meter follows voices across the table.

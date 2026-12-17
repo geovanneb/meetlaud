@@ -1,1 +1,5 @@
-Primeira versão no Google Play. Grave, transcreva, separe as vozes, resuma e pergunte sobre suas reuniões, tudo no seu celular. Nada sai dele.
+• Quando as pessoas trocam de idioma, a fala de cada uma fica no idioma em que ela falou, sem sair traduzida.
+• Resumos no "idioma da reunião" usam o idioma que as pessoas realmente falaram.
+• Transcrição mais rápida em celulares mais simples, e ela começa na hora.
+• O card de vozes pergunta quantas pessoas falaram e sugere um nome quando reconhece uma voz.
+• O medidor da gravação acompanha as vozes do outro lado da mesa.

@@ -1,0 +1,5 @@
+• Cuando las personas cambian de idioma, lo que dice cada una queda en el idioma en que habló, sin salir traducido.
+• Los resúmenes en "el idioma de la reunión" usan el idioma que las personas hablaron de verdad.
+• La transcripción empieza de inmediato, y el tiempo estimado ya incluye la separación de voces.
+• La tarjeta de voces pregunta cuántas personas hablaron y sugiere un nombre cuando reconoce una voz.
+• El medidor de la grabación sigue las voces al otro lado de la mesa.
