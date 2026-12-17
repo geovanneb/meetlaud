@@ -155,7 +155,7 @@ class AppContainer(context: Context, showcase: Boolean, slowSave: Boolean = fals
         files = files,
         source = SpeechWindowReader(),
         device = device,
-        lease = WorkServiceLease(),
+        lease = WorkServiceLease(detail = { L10n.Transcript.workingTitle }),
         arbiter = arbiter,
         speakers = speakerPipeline,
         vocabulary = { VocabularyPreferences.load(preferences) },
@@ -165,6 +165,8 @@ class AppContainer(context: Context, showcase: Boolean, slowSave: Boolean = fals
         },
         models = ::installedModel,
         engines = { runtime -> runners(runtime) as? com.meetlaud.domain.TranscriptionEngine },
+        pauseOtherWork = { knowledgeIndexer.suspend() },
+        resumeOtherWork = { knowledgeIndexer.run() },
     )
     val transcription = TranscriptionCenter(transcriptions, modelManager, scope)
     // The showcase is for screenshots, which never show a tip about this phone's battery.

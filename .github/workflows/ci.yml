@@ -300,7 +300,7 @@ jobs:
           ndk=$(sed -n 's/^ndk = "\(.*\)"/\1/p' gradle/libs.versions.toml)
           cmake=$(sed -n 's/^cmake = "\(.*\)"/\1/p' gradle/libs.versions.toml)
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" "cmake;$cmake" > /dev/null
-      - run: ./gradlew --quiet lint testDebugUnitTest assembleDebug
+      - run: ./gradlew --quiet lint :domain:test testDebugUnitTest assembleDebug
 
   # The instrumented tests on an emulator: the database, the domain's text handling under Android's own regex engine
   # (the JVM accepts patterns Android rejects), and the parity screens. Engine tests download models: phone only.

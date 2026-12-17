@@ -4,9 +4,13 @@ cmake_minimum_required(VERSION 3.22)
 project(meetlaud_whisper C CXX)
 
 include(FetchContent)
+# One local patch, applied after the hash check: when Whisper detects the language, the transcription that follows
+# reuses the encoding it made instead of running the encoder again on the same 30 seconds. Same text, about a third
+# less time in automatic language mode, where every piece is detected on its own (see reuse-encoder.patch).
 FetchContent_Declare(whisper
     URL https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz
-    URL_HASH SHA256=ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720)
+    URL_HASH SHA256=ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720
+    PATCH_COMMAND patch -p1 --forward --input ${CMAKE_CURRENT_LIST_DIR}/reuse-encoder.patch)
 
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)

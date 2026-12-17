@@ -31,6 +31,9 @@ class RecordingController(
 ) {
     var snapshot by mutableStateOf(RecordingSnapshot())
         private set
+    // The clock shows whole seconds. Meter ticks should invalidate only the waveform canvas.
+    var displaySnapshot by mutableStateOf(RecordingSnapshot())
+        private set
     var levels by mutableStateOf<List<Float>>(emptyList())
         private set
     var inputs by mutableStateOf<List<AudioInput>>(emptyList())
@@ -68,6 +71,7 @@ class RecordingController(
         }
         val wasActive = snapshot.status.isActive
         snapshot = next
+        displaySnapshot = next.copy(level = 0f, recorded = kotlin.math.floor(next.recorded))
         if (next.status.isActive != wasActive) onActivityChanged?.invoke(next.status.isActive)
     }
 

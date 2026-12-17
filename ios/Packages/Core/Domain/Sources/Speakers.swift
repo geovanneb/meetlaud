@@ -143,6 +143,11 @@ public struct SpeakerPipeline: Sendable {
         await model() != nil
     }
 
+    /// The voice model that runs, whose speed is recorded so the time before a transcription can count it.
+    public func modelID() async -> String? {
+        await model()?.model.id
+    }
+
     public func run(
         id: RecordingID,
         file: URL,

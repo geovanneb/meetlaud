@@ -77,6 +77,7 @@ import com.meetlaud.app.routing.AppRoute
 import com.meetlaud.app.routing.LocalRouter
 import com.meetlaud.app.shell.Screen
 import com.meetlaud.domain.AskPreferences
+import com.meetlaud.domain.JobProgress
 import com.meetlaud.domain.Recording
 import com.meetlaud.domain.RecordingStatus
 import com.meetlaud.domain.SaveProgress
@@ -120,7 +121,9 @@ fun DetailScreen(model: DetailModel) {
         if (saved && model.recording?.status == RecordingStatus.CAPTURING) model.load()
     }
     DisposableEffect(model.id) { onDispose { model.close() } }
-    LaunchedEffect(model.progress) {
+    // Speaker assignments are saved together at the end. Percentage updates only change the progress card.
+    val progress = model.progress
+    LaunchedEffect(model.id, progress?.phase, progress?.takeUnless { it.phase == JobProgress.Phase.SEPARATING_SPEAKERS }) {
         model.refreshTranscript()
         versions = model.versions()
     }

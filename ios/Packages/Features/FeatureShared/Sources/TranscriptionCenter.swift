@@ -61,8 +61,16 @@ public final class TranscriptionCenter {
         guard let model = await manager.model(for: .transcription, language: language) else { return nil }
         let snapshot = await manager.makeSnapshot()
         let speed = snapshot.fits[.transcription]?.first { $0.model.id == model.id }?.speed ?? .unknown
+        // Separating voices runs over the whole meeting after the text, and on a slow device takes about as long.
+        var voices = SpeedEvidence.unknown
+        if await coordinator.canSeparateSpeakers(),
+           let voice = await manager.model(for: .speakerSeparation, language: nil)
+        {
+            voices = snapshot.fits[.speakerSeparation]?.first { $0.model.id == voice.id }?.speed ?? .unknown
+        }
         return TranscribePlan(
             duration: duration, speed: speed, rightNow: snapshot.rightNow, isCharging: snapshot.condition.isCharging,
+            voices: voices,
         )
     }
 

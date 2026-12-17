@@ -56,9 +56,12 @@ fun ProgressRing(fraction: Double?, modifier: Modifier = Modifier, tint: Color =
     val size = with(LocalDensity.current) { 20.sp.toDp() }
     val track = Ds.track.value
     val reduceMotion = LocalReduceMotion.current
-    val turning = rememberInfiniteTransition(label = "ring")
-    val angle by turning.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
-    val pulse by turning.animateFloat(0.3f, 0.9f, infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "pulse")
+    // A known fraction settles after one animation. Keep no frame clock running behind it.
+    val motion = when {
+        fraction != null -> null
+        reduceMotion -> rememberInfiniteTransition(label = "ring").animateFloat(0.3f, 0.9f, infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "pulse")
+        else -> rememberInfiniteTransition(label = "ring").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "angle")
+    }
     val shown by animateFloatAsState((fraction ?: 0.0).coerceIn(0.0, 1.0).toFloat(), Motion.standard(), label = "fraction")
     Canvas(modifier.size(size).clearAndSetSemantics {}) {
         val width = maxOf(2.dp.toPx(), this.size.width / 8)
@@ -67,9 +70,9 @@ fun ProgressRing(fraction: Double?, modifier: Modifier = Modifier, tint: Color =
         val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
         drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(width))
         when {
-            fraction != null -> drawArc(tint, -90f, 360f * maxOf(shown, 0.02f), false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
-            reduceMotion -> drawArc(tint.copy(alpha = pulse), 0f, 360f, false, topLeft, arcSize, style = Stroke(width))
-            else -> drawArc(tint, angle - 90f, 108f, false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
+            motion == null -> drawArc(tint, -90f, 360f * maxOf(shown, 0.02f), false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
+            reduceMotion -> drawArc(tint.copy(alpha = motion.value), 0f, 360f, false, topLeft, arcSize, style = Stroke(width))
+            else -> drawArc(tint, motion.value - 90f, 108f, false, topLeft, arcSize, style = Stroke(width, cap = StrokeCap.Round))
         }
     }
 }
@@ -78,15 +81,17 @@ fun ProgressRing(fraction: Double?, modifier: Modifier = Modifier, tint: Color =
 @Composable
 fun ActivityBar(fraction: Double?, modifier: Modifier = Modifier, tint: Color = Ds.action.value) {
     val reduceMotion = LocalReduceMotion.current
-    val sweep = rememberInfiniteTransition(label = "bar")
-    val position by sweep.animateFloat(-0.3f, 1f, infiniteRepeatable(tween(1300)), label = "sweep")
-    val pulse by sweep.animateFloat(0.2f, 0.7f, infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "pulse")
+    val motion = when {
+        fraction != null -> null
+        reduceMotion -> rememberInfiniteTransition(label = "bar").animateFloat(0.2f, 0.7f, infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "pulse")
+        else -> rememberInfiniteTransition(label = "bar").animateFloat(-0.3f, 1f, infiniteRepeatable(tween(1300)), label = "sweep")
+    }
     val shown by animateFloatAsState((fraction ?: 0.0).coerceIn(0.0, 1.0).toFloat(), Motion.standard(), label = "fraction")
     BoxWithConstraints(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Ds.track.value).clearAndSetSemantics {}) {
         when {
-            fraction != null -> Box(Modifier.fillMaxHeight().width(maxOf(6.dp, maxWidth * shown)).clip(CircleShape).background(tint))
-            reduceMotion -> Box(Modifier.fillMaxHeight().fillMaxWidth().alpha(pulse).background(tint))
-            else -> Box(Modifier.fillMaxHeight().width(maxWidth * 0.3f).offset(x = maxWidth * position).clip(CircleShape).background(tint))
+            motion == null -> Box(Modifier.fillMaxHeight().width(maxOf(6.dp, maxWidth * shown)).clip(CircleShape).background(tint))
+            reduceMotion -> Box(Modifier.fillMaxHeight().fillMaxWidth().alpha(motion.value).background(tint))
+            else -> Box(Modifier.fillMaxHeight().width(maxWidth * 0.3f).offset(x = maxWidth * motion.value).clip(CircleShape).background(tint))
         }
     }
 }

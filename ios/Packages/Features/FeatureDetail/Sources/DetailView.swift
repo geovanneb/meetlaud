@@ -119,7 +119,9 @@ public struct DetailView: View {
             }
             .sheet(isPresented: $isFindingAndReplacing) { FindReplaceView(model: model) }
             .sheet(isPresented: $isExporting) { ExportSheet(model: model) }
-            .onChange(of: model.progress) { _, _ in
+            .onChange(of: model.progress) { previous, current in
+                // Speaker assignments are saved together at the end. Percentage updates only change the progress card.
+                if previous?.phase == .separatingSpeakers, current?.phase == .separatingSpeakers { return }
                 Task {
                     await model.refreshTranscript()
                     versions = await model.versions()

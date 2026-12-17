@@ -174,6 +174,17 @@ struct SummaryValidatorTests {
         SummaryValidator.validate(item, segments: segments, speakers: speakers)
     }
 
+    @Test func `a placeholder zero does not link a budget decision to a greeting`() {
+        let opening = [TranscriptSegment(recordingID: id, start: 0, end: 4, text: "Welcome to the planning call.")]
+        let note = SummaryItem(text: "Budget increased by twenty percent.", sourceTime: 0)
+        let result = SummaryValidator.validate(note, segments: opening, speakers: [])
+        #expect(result.sourceTime == nil)
+        #expect(result.needsReview)
+        #expect(SummaryValidator.validate(note, segments: opening, speakers: [], sameLanguage: false).sourceTime == 0)
+        let supported = SummaryItem(text: "Planning call", sourceTime: 0)
+        #expect(SummaryValidator.validate(supported, segments: opening, speakers: []).sourceTime == 0)
+    }
+
     @Test func `a citation snaps to the real phrase`() {
         let item = validate(SummaryItem(text: "Call", sourceTime: 103))
         #expect(item.sourceTime == 100)

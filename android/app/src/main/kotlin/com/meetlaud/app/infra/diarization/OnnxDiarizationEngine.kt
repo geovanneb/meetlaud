@@ -96,6 +96,7 @@ class OnnxDiarizationEngine : DiarizationEngine {
         var totalSamples = 0L
         // A window of audio, moved on by STEP each time.
         val buffer = FloatArray(WINDOW)
+        val voiced = FloatArray(WINDOW)
         var filled = 0
         var start = 0L
         var finished = false
@@ -125,8 +126,9 @@ class OnnxDiarizationEngine : DiarizationEngine {
             currentCoroutineContext().ensureActive()
             if (filled < WINDOW) buffer.fill(0f, filled, WINDOW)
             val activity = segment(segmentation, buffer)
+            if (speakers == SpeakerCount.Automatic) SpeakerClustering.separateRuns(activity, buffer)
             windows += WindowActivity(start, activity)
-            voices += prints(embedding, buffer, filled, activity, windows.lastIndex)
+            voices += prints(embedding, buffer, filled, activity, windows.lastIndex, voiced)
             windowDone(totalSamples)
             // The file has ended and all of what is left was in this window.
             if (finished) break
@@ -136,7 +138,7 @@ class OnnxDiarizationEngine : DiarizationEngine {
             fill()
         }
         fun turns(count: Int?): List<SpeakerTurn> {
-            val labels = SpeakerClustering.cluster(voices.map { it.vector }, count)
+            val labels = SpeakerClustering.cluster(voices.map { it.vector }, count, voices.map { it.window })
             val clusters = (labels.maxOrNull() ?: -1) + 1
             val byKey = voices.indices.associate { SpeakerClustering.key(voices[it].window, voices[it].speaker) to labels[it] }
             val centers = (0 until clusters).map { cluster ->
@@ -184,7 +186,7 @@ class OnnxDiarizationEngine : DiarizationEngine {
     }
 
     /** A print for each voice with enough speech, from the frames where it talks alone when there are enough. */
-    private fun prints(session: OrtSession, window: FloatArray, valid: Int, activity: ByteArray, index: Int): List<LocalVoice> {
+    private fun prints(session: OrtSession, window: FloatArray, valid: Int, activity: ByteArray, index: Int, voiced: FloatArray): List<LocalVoice> {
         val result = mutableListOf<LocalVoice>()
         for (speaker in 0 until WindowActivity.LOCAL_SPEAKERS) {
             fun active(frame: Int) = activity[frame * WindowActivity.LOCAL_SPEAKERS + speaker].toInt() != 0
@@ -197,11 +199,16 @@ class OnnxDiarizationEngine : DiarizationEngine {
             val aloneFrames = (0 until WindowActivity.FRAMES).count(::alone)
             val useAlone = aloneFrames > MINIMUM_FRAMES
             if (!useAlone && (0 until WindowActivity.FRAMES).count(::active) < MINIMUM_FRAMES) continue
-            val voiced = FloatArray(valid)
+            // The activity mask is constant within a frame. Copy each selected run once.
             var count = 0
-            for (sample in 0 until valid) {
-                val frame = sample / SAMPLES_PER_FRAME
-                if (frame < WindowActivity.FRAMES && (if (useAlone) alone(frame) else active(frame))) voiced[count++] = window[sample]
+            for (frame in 0 until WindowActivity.FRAMES) {
+                val start = frame * SAMPLES_PER_FRAME
+                if (start >= valid) break
+                val selected = if (useAlone) alone(frame) else active(frame)
+                if (!selected) continue
+                val length = minOf(SAMPLES_PER_FRAME, valid - start)
+                System.arraycopy(window, start, voiced, count, length)
+                count += length
             }
             val features = KaldiFbank.compute(voiced, count)
             if (features.size < 50) continue

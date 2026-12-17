@@ -25,7 +25,7 @@ What keeps the two apps from drifting:
 | `android/app/.../designsystem` | Colors, type, spacing, and iOS-style components | `DesignSystem` |
 | `android/app/.../feature/*` | One package per screen area | `ios/Packages/Features/*` |
 | `android/app/.../infra/*` | Adapters: capture, audio, database, engines, model delivery, system | `ios/Packages/Infrastructure/*` |
-| `android/engines/whisper`, `android/engines/llama` | JNI bridges to whisper.cpp and llama.cpp, built from pinned sources | WhisperKit, MLX |
+| `android/engines/whisper`, `android/engines/llama` | JNI bridges to whisper.cpp and llama.cpp, built from pinned sources. whisper.cpp carries one local patch, `reuse-encoder.patch`, so automatic language detection does not encode the same audio twice | WhisperKit, MLX |
 | `android/app/.../Composition.kt`, `AppContainer.kt` | The composition root | `ios/App/Sources` |
 
 `Tools/check-android` enforces the boundaries: `domain` imports no Android code, features do not import other features or adapters, only `infra.modeldelivery` may open a network connection, every dependency and permission is in `android/privacy-allowlist.json`, and no UI text is written in code.

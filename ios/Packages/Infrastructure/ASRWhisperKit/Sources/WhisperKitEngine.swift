@@ -56,8 +56,7 @@ public actor WhisperKitEngine: TranscriptionEngine {
         let options = Self.options(language: language)
         // Whisper invents words for audio with nothing in it ("Thank you." is its favorite), so a piece with no
         // signal never reaches it. A muted microphone and a gap in an imported file look like this.
-        let pieces = try await Self.pieces(of: window.samples, options: options)
-            .filter { !Self.isSilent($0.audioSamples) }
+        let pieces = Self.pieces(of: window.samples).filter { !Self.isSilent($0.audioSamples) }
         guard !pieces.isEmpty else {
             progress(1)
             return WindowResult(segments: [], language: nil)
@@ -90,19 +89,76 @@ public actor WhisperKitEngine: TranscriptionEngine {
         let segments = results.flatMap(\.segments).map { segment in
             SpeechSegment(start: Double(segment.start), end: Double(segment.end), text: segment.text)
         }
-        return WindowResult(segments: segments, language: results.first?.language)
+        return WindowResult(segments: segments, language: Self.language(of: results.map { ($0.language, $0.text) }))
+    }
+
+    /// The language that most of the window's text came out in. A piece with no words does not count: Whisper
+    /// still names a language for a quiet opening, and one heard as Russian labeled an hour of English.
+    static func language(of pieces: [(language: String, text: String)]) -> String? {
+        var letters: [String: Int] = [:]
+        for piece in pieces where !piece.language.isEmpty {
+            let count = piece.text.count { $0.isLetter }
+            if count > 0 { letters[piece.language, default: 0] += count }
+        }
+        return letters.max { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) }?.key
     }
 
     /// Cuts the window at its pauses into pieces of up to 30 seconds, the length Whisper was trained on. One long
     /// piece makes it seek through silence, which is where it invents text and repeats itself.
-    private static func pieces(of samples: [Float], options: DecodingOptions) async throws -> [AudioChunk] {
-        guard samples.count > Constants.defaultWindowSamples else {
-            return [AudioChunk(seekOffsetIndex: 0, audioSamples: samples)]
+    private static func pieces(of samples: [Float]) -> [AudioChunk] {
+        var start = 0
+        return pieceEnds(samples).map { end in
+            defer { start = end }
+            return AudioChunk(seekOffsetIndex: start, audioSamples: Array(samples[start ..< end]))
         }
-        return try await VADAudioChunker().chunkAll(
-            audioArray: samples, maxChunkLength: Constants.defaultWindowSamples, decodeOptions: options,
-        )
     }
+
+    /// Where each piece ends, as `WhisperCppEngine.pieceEnds` on Android. Whisper detects the language of a piece
+    /// from its start, so a piece that runs from one person into the next is heard in the first one's language, and
+    /// the second one's words come out translated: on an 18-minute meeting in seven languages, English turned into
+    /// Portuguese. A change of speaker is usually the quietest moment around, so each cut is the quietest half second
+    /// from 8 s to 30 s into the piece. WhisperKit's chunker searched only the second half, which left 10 of 17
+    /// changes of speaker inside a piece, and this 2 (SP-9). A mild preference for later pauses keeps the encoder
+    /// passes down. The tail keeps 5 s.
+    static func pieceEnds(_ samples: [Float]) -> [Int] {
+        let rate = WhisperKit.sampleRate
+        let maximum = 30 * rate
+        guard samples.count > maximum else { return [samples.count] }
+        let frame = rate / 50
+        var energy = [Double](repeating: 0, count: samples.count / frame + 1)
+        for index in 1 ..< energy.count {
+            var sum = 0.0
+            for sample in samples[(index - 1) * frame ..< index * frame] {
+                sum += Double(sample) * Double(sample)
+            }
+            energy[index] = energy[index - 1] + sum
+        }
+        var ends: [Int] = []
+        var start = 0
+        while samples.count - start > maximum {
+            let first = (start + shortestPiece * rate) / frame
+            let last = min(start + maximum, samples.count - 5 * rate) / frame
+            var best = last
+            var lowest = Double.infinity
+            for index in first ... last {
+                let quiet = energy[index + 13] - energy[index - 12]
+                let score = quiet * (1 + laterPreference * Double(last - index) / Double(last - first))
+                if score <= lowest {
+                    best = index
+                    lowest = score
+                }
+            }
+            start = best * frame
+            ends.append(start)
+        }
+        ends.append(samples.count)
+        return ends
+    }
+
+    /// Seconds a piece runs at least before it may be cut, unless the window ends.
+    private static let shortestPiece = 8
+    /// How much a pause at the start of the search must be quieter than one at its end to win.
+    private static let laterPreference = 0.25
 
     /// Nothing above −60 dBFS. Far below any voice once the window has been leveled, and far below room noise, so
     /// a quiet room still goes to the model. Only true silence is skipped.

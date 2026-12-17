@@ -231,6 +231,8 @@ public enum SummaryPrompts {
             \(notes.joined(separator: "\n"))
             </transcript>
 
+            For each item, find its supporting line first. Start the item with that line's exact bracketed number. \
+            Use [0] only for a fact stated on the [0] line.
             \(rule)
             """,
             maxTokens: 500,

@@ -70,7 +70,7 @@ import java.io.ByteArrayOutputStream
 @Composable
 fun RecordingScreen(controller: RecordingController) {
     val router = LocalRouter.current
-    val snapshot = controller.snapshot
+    val snapshot = controller.displaySnapshot
     val isPaused = snapshot.status is CaptureStatus.Paused
     var isAddingNote by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
@@ -102,7 +102,7 @@ fun RecordingScreen(controller: RecordingController) {
             Text(statusText(snapshot.status), style = DsType.meta, color = Ds.secondaryText.value)
         }
         Spacer(Modifier.height(Spacing.large))
-        WaveformView(controller.levels, snapshot.status == CaptureStatus.Recording, Modifier.fillMaxWidth().height(96.dp).padding(horizontal = Spacing.medium))
+        WaveformView({ controller.levels }, snapshot.status == CaptureStatus.Recording, Modifier.fillMaxWidth().height(96.dp).padding(horizontal = Spacing.medium))
         Spacer(Modifier.height(Spacing.large))
         AnimatedVisibility(snapshot.status == CaptureStatus.Finishing, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.standard())) {
             SavingCard(snapshot.recordingID?.let { controller.saves[it] }, Modifier.padding(horizontal = Spacing.medium))

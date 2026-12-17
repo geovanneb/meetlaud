@@ -5,7 +5,11 @@ import com.meetlaud.domain.AnswerParser
 import com.meetlaud.domain.AskExcerpt
 import com.meetlaud.domain.AskPrompts
 import com.meetlaud.domain.RecordingID
+import com.meetlaud.domain.SpeechSegment
+import com.meetlaud.domain.TranscriptCleanup
 import com.meetlaud.domain.SpeakerTokens
+import com.meetlaud.domain.SummaryValidator
+import com.meetlaud.domain.TranscriptSegment
 import com.meetlaud.domain.SummaryParser
 import com.meetlaud.domain.SectionKind
 import com.meetlaud.domain.localizedStandardCompare
@@ -21,6 +25,14 @@ import java.util.UUID
  */
 @RunWith(AndroidJUnit4::class)
 class DomainTextOnDevice {
+    @Test fun repeatedSegmentsPreserveTheirRangeAndStopAtAPause() {
+        val run = List(6) { SpeechSegment(it.toDouble(), it + 1.0, " Echo ") }
+        val later = SpeechSegment(7.0, 8.0, "Echo")
+        assertEquals(listOf(SpeechSegment(0.0, 6.0, "Echo [×6]"), later), TranscriptCleanup.foldRepeats(run + later))
+        val digits = run.map { it.copy(text = "Room 3") }
+        assertEquals(digits, TranscriptCleanup.foldRepeats(digits))
+    }
+
     private val recording = RecordingID(UUID.randomUUID())
     private val excerpts = listOf(
         AskExcerpt(recording, "Planning call", 12.0, text = "We have about 20 percent more budget than last year."),
@@ -40,6 +52,15 @@ class DomainTextOnDevice {
     @Test fun aRefusalIsRecognized() {
         val result = AnswerParser.parse(" NOT_FOUND.", excerpts)
         assertEquals("", result.body)
+    }
+
+    @Test fun aPlaceholderZeroDoesNotLinkADecisionToAGreeting() {
+        val opening = TranscriptSegment(recordingID = recording, start = 0.0, end = 4.0, text = "Bem-vindos ao encontro.")
+        val note = SummaryParser.items("[0] O orçamento aumentou vinte por cento.", SectionKind.BULLETS).single()
+        val result = SummaryValidator.validate(note, listOf(opening), emptyList())
+        assertTrue(result.needsReview)
+        assertEquals(null, result.sourceTime)
+        assertEquals(0.0, SummaryValidator.validate(note, listOf(opening), emptyList(), sameLanguage = false).sourceTime)
     }
 
     @Test fun summariesAndNamesParse() {

@@ -62,7 +62,7 @@ class RecommendationEngine {
     fun recommend(role: ModelRole, catalog: List<ModelDescriptor>, context: RecommendationContext): List<ModelFit> {
         val fits = catalog
             .filter { it.roles.contains(role) }
-            .map { assess(it, context) }
+            .map { assess(it, role, context) }
             .sortedWith { lhs, rhs ->
                 if (lhs.label != rhs.label) rhs.label.compareTo(lhs.label)
                 else score(rhs, context).compareTo(score(lhs, context))
@@ -78,7 +78,7 @@ class RecommendationEngine {
         return recommend(role, installed, scoped).firstOrNull { it.label >= FitLabel.MAY_SLOW }?.model
     }
 
-    private fun assess(model: ModelDescriptor, context: RecommendationContext): ModelFit {
+    private fun assess(model: ModelDescriptor, role: ModelRole, context: RecommendationContext): ModelFit {
         val device = context.device
         val runs = context.history.filter { it.modelID == model.id }
         val speed = speedEvidence(model, device, runs)
@@ -89,7 +89,10 @@ class RecommendationEngine {
         if (runs.count { it.outcome == ModelRunStat.Outcome.KILLED } >= KILLS_TO_MARK_UNSTABLE) return fit(FitLabel.NOT_RECOMMENDED, FitReason.UnstableHere)
         if (model.minMemoryMB.toDouble() > device.physicalMemoryMB * MEMORY_BUDGET) return fit(FitLabel.NOT_RECOMMENDED, FitReason.NotEnoughMemory)
         val value = speed.conservative
-        if (value != null && value < MINIMUM_SPEED_X) return fit(FitLabel.MAY_SLOW, FitReason.BelowTargetSpeed)
+        // The target is for turning speech into text. Voices are separated once, after the text, and their recorded
+        // speed only tells how long that takes.
+        val hasTarget = role != ModelRole.SPEAKER_SEPARATION && role != ModelRole.VOICE_PRINT
+        if (hasTarget && value != null && value < MINIMUM_SPEED_X) return fit(FitLabel.MAY_SLOW, FitReason.BelowTargetSpeed)
         return fit(FitLabel.GOOD, FitReason.WorksWell)
     }
 

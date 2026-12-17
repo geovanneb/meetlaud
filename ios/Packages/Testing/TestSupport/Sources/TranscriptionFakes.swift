@@ -165,6 +165,7 @@ public final class FakeWindowSource: AudioWindowSource, @unchecked Sendable {
 public actor FakeTranscriptionEngine: TranscriptionEngine {
     public private(set) var prepared: [String] = []
     public private(set) var windows: [TimeInterval] = []
+    public private(set) var requestedLanguages: [String?] = []
     public private(set) var hints: [[String]] = []
     public private(set) var unloads = 0
     public var prepareError: (any Error)?
@@ -211,6 +212,7 @@ public actor FakeTranscriptionEngine: TranscriptionEngine {
         try await Task.sleep(for: delay)
         progress(0.5)
         windows.append(window.start)
+        requestedLanguages.append(language)
         self.hints.append(hints)
         return WindowResult(
             segments: [

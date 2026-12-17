@@ -112,7 +112,7 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
           BUILD: ${{ needs.prepare.outputs.build }}
         run: |
-          ./gradlew --quiet lint testDebugUnitTest bundleRelease assembleRelease \
+          ./gradlew --quiet lint :domain:test testDebugUnitTest bundleRelease assembleRelease \
             -Pmeetlaud.versionName="$VERSION" -Pmeetlaud.versionCode="$BUILD"
           mkdir -p ../dist
           cp app/build/outputs/bundle/release/app-release.aab "../dist/Meetlaud-$VERSION.aab"

@@ -19,6 +19,10 @@ public actor TranscriptionCoordinator {
     let models: ModelResolver
     private let engines: EngineResolver
     let now: @Sendable () -> Date
+    /// Background work that holds the heavy model in turns, as the search index does, stops for a transcription the
+    /// person is waiting for. Indexing an 18-minute meeting on a slow phone kept one waiting for two minutes.
+    private let pauseOtherWork: @Sendable () async -> Void
+    private let resumeOtherWork: @Sendable () async -> Void
 
     var progress: [RecordingID: JobProgress] = [:] {
         didSet { continuation.yield(progress) }
@@ -51,7 +55,11 @@ public actor TranscriptionCoordinator {
         models: @escaping ModelResolver,
         engines: @escaping EngineResolver,
         now: @escaping @Sendable () -> Date = { Date() },
+        pauseOtherWork: @escaping @Sendable () async -> Void = {},
+        resumeOtherWork: @escaping @Sendable () async -> Void = {},
     ) {
+        self.pauseOtherWork = pauseOtherWork
+        self.resumeOtherWork = resumeOtherWork
         self.store = store
         self.vocabulary = vocabulary
         self.usage = usage
@@ -135,6 +143,7 @@ public actor TranscriptionCoordinator {
     }
 
     private func drainQueue() async {
+        await pauseOtherWork()
         // Held for the whole queue, so that the model stays loaded between jobs and nothing else can unload it.
         await arbiter.acquire()
         while let job = await nextJob() {
@@ -153,6 +162,7 @@ public actor TranscriptionCoordinator {
         await unloadEngine()
         await arbiter.release()
         await lease.end()
+        await resumeOtherWork()
         worker = nil
         // A job can arrive in the moment between the last check and clearing the worker.
         if await nextJob() != nil {
@@ -197,8 +207,11 @@ public actor TranscriptionCoordinator {
         // Done means the text reaches the end of the audio. Anything less is a job to finish, never a transcript
         // to call complete.
         guard finished.checkpoint >= duration - 1 else { throw TranscriptionError.audioUnavailable }
+        // The speed belongs to the speech model, which picks the model for the next meeting. Separating voices runs
+        // another model, and counting it made Whisper Small look slower than real time on a slow phone.
+        let transcribed = now()
 
-        try await separateSpeakers(id: id, file: file)
+        try await separateSpeakers(id: id, file: file, duration: duration)
         try await store.save(Transcript(
             recordingID: id, modelID: job.modelID, language: finished.language, isComplete: true,
         ))
@@ -207,26 +220,11 @@ public actor TranscriptionCoordinator {
         try await usage.insert(ModelRunStat(
             modelID: job.modelID,
             audioDuration: duration - startPosition,
-            wallTime: now().timeIntervalSince(started),
+            wallTime: transcribed.timeIntervalSince(started),
             outcome: .completed,
             date: now(),
         ))
         await onFinished(id)
-    }
-
-    /// Speakers are a bonus on top of the text. A failure here must never cost the transcript.
-    private func separateSpeakers(id: RecordingID, file: URL) async throws {
-        guard let speakers, await speakers.isAvailable() else { return }
-        // Two heavy models at once is how iOS ends up killing the app.
-        await unloadEngine()
-        report(id, .separatingSpeakers, 0)
-        do {
-            try await speakers.run(id: id, file: file, progress: speakersProgress(id))
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            return
-        }
     }
 
     /// Returns nil when the job stopped early, by being canceled or paused for heat.
@@ -247,7 +245,8 @@ public actor TranscriptionCoordinator {
             // The model is ready once the first window starts, so the screen moves on from preparing now, not a
             // whole window later.
             report(id, .transcribing, fraction(job, duration))
-            let result = try await transcribe(window, of: job, engine: engine, hints: hints, duration: duration)
+            // A detected language is transcript metadata, not a request to force it on later windows.
+            let result = try await transcribe(window, of: original, engine: engine, hints: hints, duration: duration)
 
             job.checkpoint = window.end
             job.language = job.language ?? result.language
@@ -295,6 +294,31 @@ public actor TranscriptionCoordinator {
     public func handleMemoryWarning() async {
         if worker == nil {
             await unloadEngine()
+        }
+    }
+}
+
+// MARK: - Separating voices
+
+extension TranscriptionCoordinator {
+    /// Speakers are a bonus on top of the text. A failure here must never cost the transcript.
+    private func separateSpeakers(id: RecordingID, file: URL, duration: TimeInterval) async throws {
+        guard let speakers, let model = await speakers.modelID() else { return }
+        // Two heavy models at once is how iOS ends up killing the app.
+        await unloadEngine()
+        report(id, .separatingSpeakers, 0)
+        do {
+            let started = now()
+            try await speakers.run(id: id, file: file, progress: speakersProgress(id))
+            // On a slow device this takes as long as the text, and the time before the next transcription counts it.
+            try await usage.insert(ModelRunStat(
+                modelID: model, audioDuration: duration, wallTime: now().timeIntervalSince(started),
+                outcome: .completed, date: now(),
+            ))
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return
         }
     }
 }
@@ -355,7 +379,7 @@ extension TranscriptionCoordinator {
 
 private extension WindowResult {
     func segments(in window: AudioWindow, id: RecordingID, vocabulary: [VocabularyEntry]) -> [TranscriptSegment] {
-        segments
+        TranscriptCleanup.foldRepeats(segments)
             // Only punctuation is a model that heard no speech.
             .filter { TranscriptCleanup.hasWords($0.text) }
             .map {

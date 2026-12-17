@@ -235,7 +235,8 @@ class SummaryCoordinator(
 
         val people = speakers.speakers(job.recordingID)
         val lines = TranscriptFormatter.lines(segments, people)
-        val spoken = transcripts.transcript(job.recordingID)?.language
+        // Whisper's label can be wrong for the whole meeting, and the summary is written in it.
+        val spoken = LanguageCheck.transcriptLanguage(transcripts.transcript(job.recordingID)?.language, segments.joinToString(" ") { it.text })
 
         val duration = segments.lastOrNull()?.end ?: 0.0
         job = prepareNotes(job, lines, duration, spoken)

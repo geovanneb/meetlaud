@@ -94,7 +94,8 @@ final class CapturePipeline: @unchecked Sendable {
         return status == .error ? nil : output
     }
 
-    /// Perceptual level from 0 to 1, for the waveform.
+    /// Perceptual level from 0 to 1, for the waveform: -70 dB to -10 dB. A voice across a meeting table arrives near
+    /// -55 dB, which a scale starting there drew as silence while people talked.
     private static func level(of buffer: AVAudioPCMBuffer) -> Float {
         guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
         var sum: Float = 0
@@ -103,6 +104,6 @@ final class CapturePipeline: @unchecked Sendable {
         }
         let rms = (sum / Float(buffer.frameLength)).squareRoot()
         let decibels = 20 * log10(max(rms, 0.000_01))
-        return min(max((decibels + 55) / 55, 0), 1)
+        return min(max((decibels + 70) / 60, 0), 1)
     }
 }

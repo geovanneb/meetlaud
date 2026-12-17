@@ -84,7 +84,7 @@ public struct RecommendationEngine: Sendable {
     ) -> [ModelFit] {
         let fits = catalog
             .filter { $0.roles.contains(role) }
-            .map { assess($0, context: context) }
+            .map { assess($0, role: role, context: context) }
             .sorted { lhs, rhs in
                 if lhs.label != rhs.label {
                     return lhs.label > rhs.label
@@ -110,7 +110,7 @@ public struct RecommendationEngine: Sendable {
             .model
     }
 
-    private func assess(_ model: ModelDescriptor, context: RecommendationContext) -> ModelFit {
+    private func assess(_ model: ModelDescriptor, role: ModelRole, context: RecommendationContext) -> ModelFit {
         let device = context.device
         let languages = context.languages
         let history = context.history
@@ -133,7 +133,10 @@ public struct RecommendationEngine: Sendable {
         if Double(model.minMemoryMB) > Double(device.physicalMemoryMB) * Self.memoryBudget {
             return fit(.notRecommended, .notEnoughMemory)
         }
-        if let value = speed.conservative, value < Self.minimumSpeedX {
+        // The target is for turning speech into text. Voices are separated once, after the text, and their recorded
+        // speed only tells how long that takes.
+        let hasTarget = role != .speakerSeparation && role != .voicePrint
+        if hasTarget, let value = speed.conservative, value < Self.minimumSpeedX {
             return fit(.maySlow, .belowTargetSpeed)
         }
         return fit(.good, .worksWell)

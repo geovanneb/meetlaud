@@ -31,6 +31,12 @@ class TranscriptionCoordinator(
     internal val models: (String) -> Pair<ModelDescriptor, File?>?,
     private val engines: (ModelRuntime) -> TranscriptionEngine?,
     internal val now: () -> Instant = { Instant.now() },
+    /**
+     * Background work that holds the heavy model in turns, as the search index does, stops for a transcription the
+     * person is waiting for. Indexing an 18-minute meeting on a slow phone kept one waiting for two minutes.
+     */
+    private val pauseOtherWork: suspend () -> Unit = {},
+    private val resumeOtherWork: suspend () -> Unit = {},
 ) {
     private val lane = actorLane()
     private val scope = CoroutineScope(SupervisorJob() + lane)
@@ -101,6 +107,7 @@ class TranscriptionCoordinator(
     }
 
     private suspend fun drainQueue() {
+        pauseOtherWork()
         // Held for the whole queue, so that the model stays loaded between jobs and nothing else can unload it.
         arbiter.acquire()
         try {
@@ -127,6 +134,7 @@ class TranscriptionCoordinator(
                 unloadEngine()
                 arbiter.release()
                 lease.end()
+                resumeOtherWork()
             }
             worker = null
         }
@@ -168,26 +176,32 @@ class TranscriptionCoordinator(
         val finished = transcribeWindows(job, engine, file, duration) ?: return
         // Done means the text reaches the end of the audio. Anything less is a job to finish.
         if (finished.checkpoint < duration - 1) throw TranscriptionException(TranscriptionError.AUDIO_UNAVAILABLE)
+        // The speed belongs to the speech model, which picks the model for the next meeting. Separating voices runs
+        // another model, and counting it made Whisper Small look slower than real time on a slow phone.
+        val transcribed = now()
 
-        separateSpeakers(id, file)
+        separateSpeakers(id, file, duration)
         store.save(Transcript(id, job.modelID, finished.language, isComplete = true))
         store.deleteJob(id)
         progress = progress - id
         usage.insert(
-            ModelRunStat(job.modelID, duration - startPosition, Duration.between(started, now()).toMillis() / 1000.0, ModelRunStat.Outcome.COMPLETED, now()),
+            ModelRunStat(job.modelID, duration - startPosition, Duration.between(started, transcribed).toMillis() / 1000.0, ModelRunStat.Outcome.COMPLETED, now()),
         )
         onFinished(id)
     }
 
     /** Speakers are a bonus on top of the text. A failure here must never cost the transcript. */
-    private suspend fun separateSpeakers(id: RecordingID, file: File) {
+    private suspend fun separateSpeakers(id: RecordingID, file: File, duration: TimeInterval) {
         val speakers = speakers ?: return
-        if (!speakers.isAvailable()) return
+        val model = speakers.modelID() ?: return
         // Two heavy models at once is how the system ends up killing the app.
         unloadEngine()
         report(id, JobProgress.Phase.SEPARATING_SPEAKERS, 0.0)
         try {
+            val started = now()
             speakers.run(id, file, progress = speakersProgress(id))
+            // On a slow phone this takes as long as the text, and the time before the next transcription counts it.
+            usage.insert(ModelRunStat(model, duration, Duration.between(started, now()).toMillis() / 1000.0, ModelRunStat.Outcome.COMPLETED, now()))
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -211,7 +225,8 @@ class TranscriptionCoordinator(
             }
             // The model is ready once the first window starts, so the screen moves on from preparing now.
             report(id, JobProgress.Phase.TRANSCRIBING, fraction(job, duration))
-            val result = transcribe(window, job, engine, hints, duration)
+            // A detected language is transcript metadata, not a request to force it on later windows.
+            val result = transcribe(window, original, engine, hints, duration)
 
             job = job.copy(checkpoint = window.end, language = job.language ?: result.language)
             store.append(result.segments(window, id, vocabulary), job)
@@ -424,7 +439,7 @@ class TranscriptionCoordinator(
 }
 
 private fun WindowResult.segments(window: AudioWindow, id: RecordingID, vocabulary: List<VocabularyEntry>): List<TranscriptSegment> =
-    segments
+    TranscriptCleanup.foldRepeats(segments)
         // Only punctuation is a model that heard no speech.
         .filter { TranscriptCleanup.hasWords(it.text) }
         .map {

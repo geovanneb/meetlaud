@@ -3,6 +3,15 @@ import Foundation
 import Testing
 
 struct TranscriptCleanupTests {
+    @Test func `a timestamped loop preserves its range and stops at a pause`() {
+        let run = (0 ..< 6).map { SpeechSegment(start: Double($0), end: Double($0 + 1), text: " Echo ") }
+        let later = SpeechSegment(start: 7, end: 8, text: "Echo")
+        let folded = SpeechSegment(start: 0, end: 6, text: "Echo [×6]")
+        #expect(TranscriptCleanup.foldRepeats(run + [later]) == [folded, later])
+        let digits = run.map { SpeechSegment(start: $0.start, end: $0.end, text: "Room 3") }
+        #expect(TranscriptCleanup.foldRepeats(digits) == digits)
+    }
+
     @Test func `a model stuck in a loop keeps one copy and says how many were left out`() {
         let looped = Array(repeating: "thank you", count: 8).joined(separator: ", ")
         #expect(TranscriptCleanup.markRepeats("So, \(looped)") == "So, thank you [×8]")

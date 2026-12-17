@@ -43,7 +43,7 @@ import com.meetlaud.domain.CaptureStatus
 @Composable
 fun RecordingPill(controller: RecordingController) {
     val router = LocalRouter.current
-    val snapshot = controller.snapshot
+    val snapshot = controller.displaySnapshot
     val isPaused = snapshot.status is CaptureStatus.Paused
     val haptics = LocalHapticFeedback.current
     AnimatedVisibility(snapshot.status.isActive && !router.isRecorderPresented, enter = fadeIn() + slideInVertically { it / 4 }, exit = fadeOut() + slideOutVertically { it / 4 }) {

@@ -192,7 +192,13 @@ object SummaryValidator {
     internal const val TOLERANCE: TimeInterval = 10.0
 
     fun validate(item: SummaryItem, segments: List<TranscriptSegment>, speakers: List<Speaker>, sameLanguage: Boolean = true): SummaryItem {
-        val source = item.sourceTime?.let { closest(it, segments) }
+        // Small models sometimes fill in [0] for unrelated facts. Keep the note for review without
+        // linking it to a greeting. Translations and very short items lack enough comparable words.
+        val source = item.sourceTime?.let { closest(it, segments) }?.takeUnless { opening ->
+            if (!sameLanguage || item.sourceTime != 0.0) return@takeUnless false
+            val terms = CitationInference.words(item.text)
+            terms.size >= CitationInference.MINIMUM_SHARED && CitationInference.words(opening.text).none { it in terms }
+        }
         // A citation that points at nothing is worse than none: the link would look like proof.
         var result = item.copy(sourceTime = source?.start)
         // Models fill an empty date with a plausible one, and a wrong deadline is worse than none.

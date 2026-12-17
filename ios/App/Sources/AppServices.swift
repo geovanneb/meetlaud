@@ -9,6 +9,7 @@ import Domain
 import Embeddings
 import Foundation
 import LLMMLX
+import Localization
 import ModelDelivery
 import Persistence
 import SystemBridges
@@ -85,7 +86,7 @@ struct Services {
             device: SystemDeviceMonitor(storage: support),
             assets: AppleSpeechAssets(),
             engines: [.whisperKit: WhisperKitEngine(), .appleSpeech: AppleSpeechEngine()],
-            lease: ContinuedProcessingLease(),
+            lease: ContinuedProcessingLease(subtitle: L10n.Transcript.workingTitle),
             saveLease: SavingLease(),
             speakers: database,
             diarizer: FluidDiarizationEngine(),

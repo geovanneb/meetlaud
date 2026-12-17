@@ -171,6 +171,8 @@ final class AppContainer {
                 catalog.models.first { $0.id == id }.map { ($0, installer.folder(for: id)) }
             },
             engines: { engines[$0] },
+            pauseOtherWork: { await indexer.suspend() },
+            resumeOtherWork: { await indexer.run() },
         )
         coordinatorForTranscripts = transcriptions
         self.transcriptions = transcriptions

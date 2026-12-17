@@ -21,6 +21,14 @@ struct SummaryLanguages {
 // MARK: - Translating
 
 extension SummaryCoordinator {
+    /// What the meeting is in. Whisper's label can be wrong for the whole meeting, and the summary is written in it.
+    func spokenLanguage(of id: RecordingID, segments: [TranscriptSegment]) async throws -> String? {
+        try await LanguageCheck.transcriptLanguage(
+            saved: transcripts.transcript(for: id)?.language,
+            text: segments.map(\.text).joined(separator: " "),
+        )
+    }
+
     /// Brings every item into the language the person asked for: all of them when the summary was written in another
     /// language, and otherwise only those the model let slip into one.
     func inLanguage(

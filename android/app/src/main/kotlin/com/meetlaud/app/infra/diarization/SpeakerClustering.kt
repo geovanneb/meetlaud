@@ -1,5 +1,6 @@
 package com.meetlaud.app.infra.diarization
 
+import com.meetlaud.domain.VoiceSeparation
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -24,11 +25,54 @@ data class ClusterTurn(val cluster: Int, val start: Double, val end: Double)
  * with this embedding model: centroid linkage, and too-small groups folded into the closest large one.
  */
 object SpeakerClustering {
-    /** Euclidean distance between unit vectors, pyannote's own setting for WeSpeaker ResNet34. */
     const val THRESHOLD = 0.7045f
+    // For unit vectors, squared Euclidean distance is 2 - 2 * cosine similarity.
+    private val weakThreshold = sqrt(2f - 2f * VoiceSeparation.DISTINCT)
+
+    /** A local speaker can cover two different voices across a pause. Give the later run a spare
+     * channel before extracting prints. Clustering can still reunite both runs of the same voice. */
+    internal fun separateRuns(activity: ByteArray, samples: FloatArray) {
+        val channels = WindowActivity.LOCAL_SPEAKERS
+        val frames = WindowActivity.FRAMES
+        val minimum = (frames + 4) / 5 // two seconds of speech on each side
+        val gap = frames / 25 // about 400 ms
+        val totals = IntArray(channels)
+        for (i in activity.indices) totals[i % channels] += activity[i].toInt()
+        val spare = totals.indexOf(0)
+        if (spare < 0 || totals.none { it >= 2 * minimum }) return
+        val energy = FloatArray(frames) { frame ->
+            var sum = 0f
+            for (i in frame * samples.size / frames until (frame + 1) * samples.size / frames) {
+                sum += samples[i] * samples[i]
+            }
+            sum
+        }
+        // The mask may bridge a pause. Look for sustained energy about 25 dB below the window mean.
+        val quiet = energy.average() * 0.003
+        for (speaker in totals.indices) {
+            if (totals[speaker] < 2 * minimum) continue
+            fun audible(frame: Int) = activity[frame * channels + speaker].toInt() != 0 && energy[frame] > quiet
+            val speech = (0 until frames).count(::audible)
+            if (speech < 2 * minimum) continue
+            var previous = -1
+            var seen = 0
+            for (frame in 0 until frames) {
+                if (!audible(frame)) continue
+                if (frame - previous > gap && seen >= minimum && speech - seen >= minimum) {
+                    for (i in frame until frames) {
+                        activity[i * channels + spare] = activity[i * channels + speaker]
+                        activity[i * channels + speaker] = 0
+                    }
+                    return
+                }
+                seen++
+                previous = frame
+            }
+        }
+    }
 
     /** A label per voice. With `count`, exactly that many groups when there are enough voices. */
-    fun cluster(voices: List<FloatArray>, count: Int? = null): IntArray {
+    fun cluster(voices: List<FloatArray>, count: Int? = null, windows: List<Int>? = null): IntArray {
         val n = voices.size
         if (n == 0) return IntArray(0)
         val dimensions = voices[0].size
@@ -40,12 +84,18 @@ object SpeakerClustering {
         // Each group remembers its nearest neighbor, so a merge only updates what it touched.
         val nearest = IntArray(n) { -1 }
         val distance = FloatArray(n) { Float.MAX_VALUE }
+        // Two adjacent windows hear the same five seconds. Similar prints confined to that pair
+        // are weaker evidence of a new speaker than prints recurring in non-overlapping windows.
+        val first = IntArray(n) { windows?.get(it) ?: it }
+        val last = first.copyOf()
+        fun independent(i: Int) = last[i] - first[i] >= 2
         fun findNearest(i: Int) {
             nearest[i] = -1
             distance[i] = Float.MAX_VALUE
             for (j in 0 until n) {
                 if (j == i || !alive[j]) continue
                 val d = euclidean(unit[i], unit[j])
+                if (count == null && d > THRESHOLD && independent(i) && independent(j)) continue
                 if (d < distance[i]) {
                     distance[i] = d
                     nearest[i] = j
@@ -58,10 +108,12 @@ object SpeakerClustering {
             var a = -1
             for (i in 0 until n) if (alive[i] && nearest[i] >= 0 && (a < 0 || distance[i] < distance[a])) a = i
             if (a < 0) break
-            if (count == null && distance[a] > THRESHOLD) break
+            if (count == null && distance[a] > weakThreshold) break
             val b = nearest[a]
             for (k in 0 until dimensions) sums[a][k] += sums[b][k]
             members[a].addAll(members[b])
+            first[a] = minOf(first[a], first[b])
+            last[a] = maxOf(last[a], last[b])
             alive[b] = false
             clusters -= 1
             unit[a] = normalized(sums[a])
@@ -71,6 +123,7 @@ object SpeakerClustering {
                 if (nearest[i] == a || nearest[i] == b) findNearest(i)
                 else {
                     val d = euclidean(unit[i], unit[a])
+                    if (count == null && d > THRESHOLD && independent(i) && independent(a)) continue
                     if (d < distance[i]) {
                         distance[i] = d
                         nearest[i] = a

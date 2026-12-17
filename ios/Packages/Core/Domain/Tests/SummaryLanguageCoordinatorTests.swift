@@ -87,6 +87,20 @@ struct SummaryLanguageCoordinatorTests {
         #expect(task.due == "金曜日", "Checked against the transcript before translating, then translated")
     }
 
+    @Test func `a meeting labeled in a language nobody spoke is summarized in the one they did`() async throws {
+        let harness = Harness()
+        try await harness.addTranscript(
+            spoken: "ru", lines: 3, text: "We will send the budget to the team by Friday, and the plan is ready.",
+        )
+        await harness.engine.setSectionAnswers(["[1] The budget goes out on Friday\n", ""])
+        let summary = try await harness.run(language: nil)
+
+        #expect(await harness.sections.allSatisfy { $0.system.contains("Write in English") })
+        #expect(await harness.sections.allSatisfy { !$0.system.contains("Russian") })
+        #expect(await harness.translations.isEmpty)
+        #expect(summary.sections[0].items.map(\.text) == ["The budget goes out on Friday"])
+    }
+
     @Test func `a date nobody said is gone before translation, and stays gone`() async throws {
         let harness = Harness()
         try await harness.addTranscript(spoken: "pt", text: "Ana pede os orçamentos.")

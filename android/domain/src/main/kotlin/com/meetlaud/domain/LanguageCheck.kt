@@ -47,6 +47,81 @@ object LanguageCheck {
         return otherCount >= 2 && otherCount > ownCount * 2
     }
 
+    /**
+     * The language Whisper saved for a transcript, unless its text says otherwise. Whisper names the language of a
+     * meeting from its opening seconds, and once heard a quiet start as Russian before an hour of English, so the
+     * summary came out in Russian. A label in a script the text does not use, or an English, Portuguese, or Spanish
+     * label that the words contradict, gives way to what the text shows, or to null when the text does not say.
+     */
+    fun transcriptLanguage(saved: String?, text: String): String? {
+        saved ?: return null
+        val letters = Letters(text)
+        // A few words are too few to overrule Whisper.
+        if (letters.total < 50) return saved
+        val contradicted = script(saved)?.let { letters.count(it) * 2 < letters.total } ?: false
+        if (!contradicted && !(words[saved] != null && isWrong(text, saved))) return saved
+        return likely(text, letters)
+    }
+
+    /** Japanese, English, Portuguese, or Spanish, when the text clearly is one of them. */
+    private fun likely(text: String, letters: Letters): String? {
+        if (letters.count(Script.JAPANESE) * 2 >= letters.total) return if (letters.kana > 0) "ja" else null
+        if (letters.count(Script.LATIN) * 2 < letters.total) return null
+        val tokens = splitWords(text.lowercase())
+        val counts = words.map { (language, set) -> language to tokens.count { it in set } }.sortedByDescending { it.second }
+        val best = counts.firstOrNull() ?: return null
+        if (best.second < 5 || best.second <= (counts.getOrNull(1)?.second ?: 0) * 2) return null
+        return best.first
+    }
+
+    internal enum class Script { LATIN, CYRILLIC, JAPANESE, CHINESE, HANGUL, ARABIC }
+
+    /** The script a language is written in, for the languages people record in most. Null for any other. */
+    internal fun script(language: String): Script? = when (language) {
+        "en", "pt", "es", "fr", "de", "it", "nl", "pl", "sv", "da", "no", "nb", "fi", "tr", "ro", "cs", "hu",
+        "ca", "id", "ms", "vi" -> Script.LATIN
+        "ru", "uk", "bg", "be", "mk", "sr", "kk" -> Script.CYRILLIC
+        "ja" -> Script.JAPANESE
+        "zh", "yue" -> Script.CHINESE
+        "ko" -> Script.HANGUL
+        "ar", "fa", "ur" -> Script.ARABIC
+        else -> null
+    }
+
+    /** How many letters of each script a text holds. */
+    internal class Letters(text: String) {
+        var latin = 0
+        var cyrillic = 0
+        var kana = 0
+        var han = 0
+        var hangul = 0
+        var arabic = 0
+
+        init {
+            text.codePoints().forEach { value ->
+                when (value) {
+                    in 0x41..0x5A, in 0x61..0x7A, in 0xC0..0x24F, in 0x1E00..0x1EFF -> latin += 1
+                    in 0x400..0x4FF -> cyrillic += 1
+                    in 0x3040..0x30FF -> kana += 1
+                    in 0x3400..0x4DBF, in 0x4E00..0x9FFF -> han += 1
+                    in 0xAC00..0xD7AF -> hangul += 1
+                    in 0x600..0x6FF -> arabic += 1
+                }
+            }
+        }
+
+        val total: Int get() = latin + cyrillic + kana + han + hangul + arabic
+
+        fun count(script: Script): Int = when (script) {
+            Script.LATIN -> latin
+            Script.CYRILLIC -> cyrillic
+            Script.JAPANESE -> kana + han
+            Script.CHINESE -> han
+            Script.HANGUL -> hangul
+            Script.ARABIC -> arabic
+        }
+    }
+
     /** Runs of letters, as `split { !$0.isLetter }`. */
     internal fun splitWords(text: String): List<String> {
         val result = mutableListOf<String>()

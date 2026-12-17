@@ -54,9 +54,10 @@ fun TranscriptionStatusCard(progress: JobProgress, modifier: Modifier = Modifier
         JobProgress.Phase.WAITING_FOR_DEVICE -> L10n.Transcript.deviceNote
         JobProgress.Phase.WAITING_FOR_POWER -> L10n.Transcript.powerNote
         JobProgress.Phase.INTERRUPTED -> L10n.Transcript.interruptedNote
-        JobProgress.Phase.PREPARING -> L10n.Transcript.prepareNote
+        // iOS asks to keep the app open while Core ML builds the model for the device, which can take minutes. Android
+        // has no such step: whisper.cpp loads the file in a second or two, and the work goes on in the background.
+        JobProgress.Phase.PREPARING, JobProgress.Phase.TRANSCRIBING -> L10n.Transcript.leaveNote
         JobProgress.Phase.SEPARATING_SPEAKERS -> L10n.Transcript.speakersNote
-        JobProgress.Phase.TRANSCRIBING -> L10n.Transcript.leaveNote
     }
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) {
