@@ -4,31 +4,42 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
+Transcription is much more accurate when people switch languages, and faster on slow Android phones. On an
+18-minute meeting in seven languages, recorded on a Redmi Note 11, wrong words with Whisper Small fell from 72% in
+1.1.1 to 28.5%.
+
 ### iPhone and iPad
 - Meetlaud is on the [App Store](https://apps.apple.com/us/app/meetlaud-ai-meeting-notes/id6842917511). The README in all four languages links to it with the App Store badge, next to Google Play.
 
-### Fixed
-- An answer in Chat that comes from something you asked Meetlaud to remember now cites "From your memory", and the citation opens Memory. It used to point at a meeting that had nothing to do with it: memories sat outside the numbered sources, and the model, asked to put a number after every sentence, borrowed one. Memories are now numbered sources after the meetings' lines, on both platforms.
-- Both apps keep automatic language detection on across windows during a transcription run. Six or more identical consecutive phrases with touching timestamps are marked as repeats, preserving their time range and leaving numbers alone.
-- On Android, transcript timestamps stay aligned after the first three minutes. Whisper now listens in shorter pieces cut near pauses and can detect language changes within a window.
-- Android reuses audio conversion filters and checks whether similar voice samples came from overlapping windows before counting another speaker.
-- Both apps avoid reloading the transcript for each percentage change while separating speakers.
-- On both platforms, summary points with an unsupported link to the start of the meeting can be flagged for review instead of sending the listener to the opening greeting.
-- Android checks for a change of speaker after a pause, even when the model first groups both voices together.
-- Android uses less memory when transcribing long meetings, skips redundant work during speaker separation and updates the recording meter without redrawing the controls on every reading.
-- The speed saved after a transcription times only the speech model, not the separation of voices that follows. Counting both made Whisper Small look slower than real time on a slow Android phone, so Automatic switched to Whisper Base, which can miss a quiet speaker entirely. Both platforms.
-- On Android, Whisper in automatic language mode no longer runs its encoder twice on each piece of audio: the transcription reuses the encoding made to detect the language. Same text, about a third less time.
-- The time shown before a transcription counts the separation of voices that follows it. On a slow Android phone that step takes nearly as long as the text, and an 18-minute meeting announced as 18 minutes took 26. Each step now keeps its own speed. Both platforms.
-- The recording meter moves while people talk across a table. The microphone records without automatic gain, and a voice a meter away arrives near −55 dB, where the meter started, so it showed dots as if the room were silent. Both platforms.
-- The transcription notification says "Working on this meeting" under the meeting's name, on Android as on iOS's progress.
-- On Android, "Preparing the model" no longer asks to keep the app open for minutes. That step is iOS's, where the model is built for the device. On Android it takes a second or two, and the work goes on in the background.
-- When people switch languages, the transcript stays in the language each one spoke. Whisper hears a meeting in pieces of up to 30 seconds and detects the language once per piece. The cut used to land in the last half of each piece, so most pieces held the end of one person and the start of the next, and the second one came out translated: English as Portuguese, French as Spanish. The cut now looks for a pause from the eighth second on. In an 18-minute meeting in seven languages, wrong words fell from 38% to 28.5% with Whisper Small on a slow Android phone. It costs time: Whisper encodes 30 seconds whatever the length of a piece, so Small took about a fifth longer. Both platforms.
+### Transcription
+- When people switch languages, each one's words stay in the language they spoke. The language was detected at the start of the meeting and kept for all of it, so everyone after the first few minutes came out translated. It is now detected for every piece of up to 30 seconds, and the pieces are cut at a pause from the eighth second on, so one rarely holds two people. Before, the cut landed in the last half of a piece, and the second person came out in the first one's language: English as Portuguese, French as Spanish. Small takes about a fifth longer for it, because Whisper encodes 30 seconds whatever the length of a piece. Both platforms.
 - A summary in "the language of the meeting" is written in the language people spoke. Whisper named the meeting's language from its first seconds, even when they held no words, and an hour of English labeled as Russian got a Russian summary. The label now comes from the pieces that produced the most text, and the summary checks it against the transcript, which also fixes meetings already saved. Both platforms.
-- A transcription starts right away when the app is opened. Building the search index for Chat held the model slot first, and a meeting waited two minutes "In queue". The index now steps aside while a meeting is transcribed and picks up again after. Both platforms.
-- The menu button takes a tap that lands just beside its circle, so it no longer misses when a thumb reaches for the corner. With the menu open, a tap on the Meetlaud logo closes it, on both platforms.
-- The model download sheet on first launch is as tall as its content, so "Download" is always in view. On a 6.1-inch iPhone it opened at half the screen, its text did not fit, and it took a scroll to reach the button. On Android it scrolls when large text makes it taller than the screen, instead of cutting the button off.
+- On Android, Whisper no longer runs its encoder twice on each piece of audio in automatic language mode: the transcription reuses the encoding made to detect the language. Same text, about a third less time.
+- Automatic keeps Whisper Small on a slow Android phone. The speed saved after a transcription counted the separation of voices that follows it, so Small looked slower than real time, and Automatic switched to Whisper Base, which can miss a quiet speaker entirely. Each step now keeps its own speed. Both platforms.
+- The time shown before a transcription counts the separation of voices too. On a slow Android phone that step takes nearly as long as the text, and an 18-minute meeting announced as 18 minutes took 26. Both platforms.
+- A transcription starts right away when the app is opened. Building the search index for Chat held the model first, and a meeting waited two minutes "In queue". The index now steps aside while a meeting is transcribed and picks up again after. Both platforms.
+- On Android, transcript times stay right after the first three minutes. The start of each three-minute window was added twice, and phrases showed up after the end of the recording.
+- Six or more identical phrases in a row, the loop Whisper sometimes falls into, are kept as one phrase marked with the number of repeats, on both platforms. Phrases with numbers are left alone.
+- The transcription notification says "Working on this meeting" under the meeting's name, on Android as on iPhone.
+- On Android, "Preparing the model" no longer asks to keep the app open for minutes. That step is iOS's, where the model is built for the device. On Android it takes a second or two, and the work goes on in the background.
+
+### Speakers
 - A meeting where only one voice was found shows that voice's name when a saved voice print recognized it, marked "Suggested", and a tap on it confirms or changes it. The card used to say only "One voice found", so a voice print that worked looked like one that did not.
 - The same card asks "How many people spoke?" with 2, 3, and 4 right on it, and More for the rest. The automatic count can hear a whole room as one voice on a phone on a table (SP-3), and the fix, giving the count, used to sit behind a button. Both platforms.
+- Android tells two people apart more often: it checks for a change of speaker after a pause, even when the model first groups both voices together, and voices heard in two overlapping windows are no longer counted as two people.
+- Separating voices no longer reloads the transcript at every percent of progress. Both platforms.
+
+### Summaries and Chat
+- An answer in Chat that comes from something you asked Meetlaud to remember cites "From your memory", and the citation opens Memory. It used to point at a meeting that had nothing to do with it: memories sat outside the numbered sources, and the model, asked to put a number after every sentence, borrowed one. Both platforms.
+- A summary point that links to the very start of the meeting without support there is marked for review, instead of sending you to the opening greeting. Both platforms.
+
+### Recording and the app
+- The recording meter moves while people talk across a table. The microphone records without automatic gain, and a voice a meter away arrives near −55 dB, where the meter started, so it showed dots as if the room were silent. Both platforms.
+- Android uses less memory on long meetings, converts audio faster, skips redundant work while separating voices, and redraws only the meter, not the whole screen, while recording.
+- The menu button takes a tap that lands just beside its circle, so it no longer misses when a thumb reaches for the corner. With the menu open, a tap on the Meetlaud logo closes it, on both platforms.
+- The model download sheet on first launch is as tall as its content, so "Download" is always in view. On a 6.1-inch iPhone it opened at half the screen, its text did not fit, and it took a scroll to reach the button. On Android it scrolls when large text makes it taller than the screen, instead of cutting the button off.
 
 ## [1.1.1] - 2026-12-04
 

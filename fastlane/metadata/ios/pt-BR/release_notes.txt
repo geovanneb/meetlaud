@@ -1,0 +1,5 @@
+• Quando as pessoas trocam de idioma, a fala de cada uma fica no idioma em que ela falou, sem sair traduzida.
+• Resumos no "idioma da reunião" usam o idioma que as pessoas realmente falaram.
+• A transcrição começa na hora, e o tempo previsto já inclui a separação de vozes.
+• O card de vozes pergunta quantas pessoas falaram e sugere um nome quando reconhece uma voz.
+• O medidor da gravação acompanha as vozes do outro lado da mesa.

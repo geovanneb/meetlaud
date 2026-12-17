@@ -1,1 +1,5 @@
-First release on Google Play. Record, transcribe, separate voices, summarize, and ask about your meetings, all on your phone. Nothing leaves it.
+• When people switch languages, each one's words stay in the language they spoke, instead of coming out translated.
+• Summaries in "the language of the meeting" use the language people really spoke.
+• Faster transcription on slower phones, and it starts right away.
+• The speakers card asks how many people spoke, and suggests a name when it recognizes a voice.
+• The recording meter follows voices across the table.
