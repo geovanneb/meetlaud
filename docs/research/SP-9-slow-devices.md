@@ -485,3 +485,27 @@ speed. The final build announced "about 25 min" and started 20 s after the tap.
 after the app was swiped away from recent apps. The foreground service kept the process, the CPU stayed at
 2.4 GHz, and the battery stayed at 34 to 36 °C. The notification shows the meeting's name, "Working on this
 meeting", and the progress.
+
+### iPhone: a meeting in several languages came out in English
+
+WhisperKit 1.1.1 detects the language of a piece, but with `usePrefillPrompt` off it does not put that
+language in the decoder's prompt, and Whisper Turbo then writes in English, or in the language of the turn
+before. Putting it in the prompt fixed Japanese, but WhisperKit detects again on every temperature retry, and
+a hard piece then got a language by chance. The adapter now gives a detected language one try, and reads a
+piece again when it comes back with little confidence, a loop, or under six letters a second: it listens to
+eight seconds every four, cuts at the quietest half second where two listens agree on a new language, and
+keeps the surer reading. A reading that drops a fifth of the words never wins.
+
+A fictional meeting from macOS voices in seven languages, turns of 13 to 23 s, played from a laptop and
+recorded on an iPhone 17. The old adapter is replayed on the phone's audio on a Mac; the replay of the new one
+gave 16.9% against 19.7% on the phone.
+
+| | Old adapter | New adapter, on the iPhone |
+|---|---:|---:|
+| Wrong words, without Japanese | 32.1% | 19.7% |
+| Turns in the wrong language | 3 of 10 | 1 of 10 |
+| Time for 3 min 18 s | about 10 s | 21 s |
+
+A change in the last five seconds of a piece is still heard in the language before it. A first test with a
+new language every five seconds failed with both adapters (81% and 80%): a 30-second piece held four or five
+languages, and Whisper picks one per piece. Real meetings do not change that often.
