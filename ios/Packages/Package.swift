@@ -276,7 +276,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ASRWhisperKitTests",
-            dependencies: ["ASRWhisperKit", "AudioEditing"],
+            dependencies: ["ASRWhisperKit", "AudioEditing", .product(name: "WhisperKit", package: "argmax-oss-swift")],
             path: "Infrastructure/ASRWhisperKit/Tests",
             swiftSettings: settings,
         ),
