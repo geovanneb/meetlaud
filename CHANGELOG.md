@@ -4,7 +4,7 @@ All notable changes to Meetlaud are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-17
+## [1.2.0] - 2026-12-19
 
 Transcription is much more accurate when people switch languages, and faster on slow Android phones. On an
 18-minute meeting in seven languages, recorded on a Redmi Note 11, wrong words with Whisper Small fell from 72% in
